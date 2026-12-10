@@ -1,0 +1,16 @@
+node_modules/
+apps/web/dist/
+apps/api/dist/
+.angular/
+coverage/
+.env
+.env.*
+!.env.example
+terraform.tfstate
+terraform.tfstate.*
+.terraform/
+*.tfvars
+!terraform.tfvars.example
+.DS_Store
+
+.venv/

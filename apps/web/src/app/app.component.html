@@ -1,0 +1,69 @@
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="GharNet Wi-Fi home"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-copy"><strong>GharNet</strong><small>WI-FI YAHAN NAHI AATA</small></span></a>
+    <div class="top-context"><span class="eyebrow">YOUR HOME, FULL BARS</span><span class="context-title">Find your signal sweet spot</span></div>
+    <div class="top-actions"><span class="live-status"><i></i>{{ apiState === 'Live' ? 'Simulation live' : 'Offline-ready' }}</span><button class="icon-button" aria-label="Help" (click)="setToast('Drag the router, orbit the home, or add a spot to check')">?</button><div class="avatar">A</div></div>
+  </header>
+
+  <main class="workspace">
+    <aside class="sidebar">
+      <div class="step-heading"><div class="step-num">01</div><div><div class="eyebrow">LET’S START WITH</div><h1>Your home</h1></div></div>
+      <p class="intro-copy">A little floor plan goes a long way. Pick the layout that feels like yours.</p>
+      <div class="layout-options">
+        <button *ngFor="let item of layouts" class="layout-card" [class.selected]="layout.id === item.id" (click)="selectLayout(item.id)">
+          <span class="mini-plan" [class.duplex-plan]="item.id === 'duplex'"><i></i><i></i><i></i><i></i></span>
+          <span class="layout-copy"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></span><span class="radio-check"></span>
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="step-heading spot-head"><div class="step-num">02</div><div><div class="eyebrow">WHERE IT MATTERS</div><h2>Your everyday spots</h2></div><span class="count-pill">{{ activities.length }}</span></div>
+      <p class="small-copy">Tell us where Wi-Fi needs to show up.</p>
+      <div class="spot-list">
+        <div class="spot-row" *ngFor="let spot of activities; trackBy: trackSpot">
+          <span class="spot-icon" ><span>{{ spot.icon }}</span></span>
+          <span class="spot-info"><strong>{{ spot.name }}</strong><small>{{ roomForSpot(spot) }}</small></span>
+          <span class="spot-strength" [style.background]="calcSignal(spot.x,spot.z,spot.floor) >= -67 ? '#70c89e' : '#f1ab55'"></span>
+          <button class="remove-spot" (click)="removeSpot(spot.id)" aria-label="Remove spot">×</button>
+        </div>
+        <button class="add-spot" [class.active]="addSpotMode" (click)="toggleAddSpot()"><span>＋</span>{{ addSpotMode ? 'Click your 3D home to place it' : 'Add a spot in your home' }}</button>
+      </div>
+      <div class="sidebar-tip"><span class="tip-icon">✦</span><span><strong>Pro tip</strong> Place spots where buffering hurts most. We’ll optimize for them.</span></div>
+      <div class="sidebar-bottom"><span class="privacy-dot"></span> Just a simulation. No Wi-Fi scanning, no data leaves your home.</div>
+    </aside>
+
+    <section class="main-panel">
+      <div class="panel-toolbar">
+        <div class="view-label"><span class="tiny-live"></span><strong>3D HOME VIEW</strong><span class="separator">/</span><span>{{ layout.title }} · {{ layout.floors }} {{ layout.floors === 1 ? 'floor' : 'floors' }}</span></div>
+        <div class="toolbar-controls">
+          <div class="segmented" aria-label="Signal frequency"><button *ngFor="let option of ['2.4 GHz','5 GHz','6 GHz']" [class.active]="band===option" (click)="band=option;calculateScores()">{{ option }}</button></div>
+          <button class="view-tool" [class.active]="showCoverage" (click)="showCoverage=!showCoverage;updateSignal()"><span class="heat-icon">◉</span> Signal</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap">
+        <div #viewport class="three-viewport" [class.place-mode]="addSpotMode"></div>
+        <div class="canvas-top-left"><span class="scene-tag"><i></i> LIVE SIMULATION</span><span class="scene-tag asset-tag">PBR FURNITURE · CC0</span><span class="scene-hint">Drag router to move · Drag empty space to orbit</span></div>
+        <div class="signal-legend"><span class="legend-title">SIGNAL STRENGTH</span><div class="legend-scale"><i class="excellent"></i><i class="good"></i><i class="fair"></i><i class="weak"></i></div><div class="legend-values"><span>Excellent</span><span>Weak</span></div><div class="dbm-scale">−45 dBm <span>→</span> −80 dBm</div></div>
+        <div class="router-caption"><span class="router-dot"></span> YOUR ROUTER <b>{{ router.x | number:'1.1-1' }}, {{ router.z | number:'1.1-1' }}</b></div>
+        <div class="floor-switcher" *ngIf="layout.floors > 1"><button *ngFor="let floor of [0,1]" [class.active]="currentFloor===floor" (click)="setFloor(floor)">{{ floor === 0 ? 'Ground' : 'First' }}</button></div>
+        <div class="canvas-zoom"><button (click)="camera.position.multiplyScalar(.88);controls.update()">＋</button><button (click)="camera.position.multiplyScalar(1.12);controls.update()">−</button><button (click)="camera.position.set(12,14,16);controls.target.set(4.5,0,4);controls.update()">⌂</button></div>
+      </div>
+
+      <div class="simulation-footer">
+        <div class="footer-prompt"><span class="sparkle">✳</span><span><strong>See where Wi-Fi flows.</strong><small>Signal bends around your home, just like it does in real life.</small></span></div>
+        <button class="find-button" [class.found]="bestResult" [disabled]="isFinding" (click)="findBestSpot()"><span *ngIf="!isFinding">{{ bestResult ? '✓' : '✦' }}</span><span *ngIf="isFinding" class="spinner"></span>{{ isFinding ? 'Finding your sweet spot…' : bestResult ? 'Best spot found' : 'Find best spot' }}<b *ngIf="!isFinding && !bestResult">↗</b></button>
+      </div>
+    </section>
+
+    <aside class="insights-panel">
+      <div class="insight-header"><div><div class="eyebrow">YOUR WI-FI STORY</div><h2>The quick read</h2></div><span class="sparkle-small">✳</span></div>
+      <div class="coverage-card"><div class="coverage-top"><div><div class="eyebrow">HOME COVERAGE</div><div class="coverage-number">{{ coverage }}<span>%</span></div></div><div class="coverage-ring" [style.--coverage]="coverage + '%'" ><span>{{ coverage >= 80 ? '☺' : '◡' }}</span></div></div><div class="coverage-bar"><i [style.width.%]="coverage"></i></div><div class="coverage-caption"><span>{{ coverage >= 80 ? 'Looking pretty good' : 'A few rooms could use love' }}</span><strong>{{ weakCount }} {{ weakCount === 1 ? 'room' : 'rooms' }} need attention</strong></div></div>
+      <div class="activity-heading"><div><div class="eyebrow">YOUR PLACES, YOUR SIGNAL</div><h3>Room-by-room</h3></div><span class="estimate-tag">ESTIMATED</span></div>
+      <div class="room-list"><div class="room-row" *ngFor="let item of roomScores"><span class="room-dot" [style.background]="item.color"></span><span class="room-name">{{ item.room.name }}<small *ngIf="layout.floors>1">{{ item.room.floor===0 ? 'Ground' : 'First' }} floor</small></span><span class="room-status" [style.color]="item.color">{{ item.label }}</span><span class="room-dbm">{{ item.dbm }}<small>dBm</small></span></div></div>
+      <div class="signal-note"><span>ⓘ</span><span><strong>Real-world signal varies.</strong> Walls, appliances and your router model all make a difference. Use this as a helpful guide, not a guarantee.</span></div>
+      <div class="mini-stat-row"><div><span class="stat-icon">⌁</span><span><small>AVG AT YOUR SPOTS</small><strong>{{ avgSignal }} <i>dBm</i></strong></span></div><div><span class="stat-icon warm">⌖</span><span><small>FREQUENCY</small><strong>{{ band }}</strong></span></div></div>
+      <div class="insights-footer"><span class="api-indicator" [class.offline]="apiState!=='Live'"></span> {{ apiState === 'Live' ? 'Powered by your home model' : 'Local simulation · API reconnecting' }}</div>
+    </aside>
+  </main>
+  <div class="toast" *ngIf="toast">✦ &nbsp;{{ toast }}</div>
+</div>
