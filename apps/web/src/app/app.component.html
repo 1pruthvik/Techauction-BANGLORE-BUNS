@@ -15,27 +15,36 @@
           <span class="layout-copy"><strong>{{ item.title }}</strong><small>{{ item.meta }}</small></span><span class="radio-check"></span>
         </button>
       </div>
+      <section class="router-settings" aria-label="Router settings">
+        <div class="router-settings-heading"><span>Router position</span><span class="sync-badge"><i></i> SYNCED</span></div>
+        <label class="range-control"><span>X coordinate <strong>{{ router.x | number:'1.1-1' }} m</strong></span><input type="range" min="0" [max]="routerBounds.maxX" step="0.1" [(ngModel)]="router.x" (ngModelChange)="onRouterSettingsChange()"></label>
+        <label class="range-control"><span>Z coordinate <strong>{{ router.z | number:'1.1-1' }} m</strong></span><input type="range" min="0" [max]="routerBounds.maxZ" step="0.1" [(ngModel)]="router.z" (ngModelChange)="onRouterSettingsChange()"></label>
+        <label class="range-control"><span>Transmit power <strong>{{ router.txPowerDbm }} dBm</strong></span><input type="range" min="12" max="24" step="1" [(ngModel)]="router.txPowerDbm" (ngModelChange)="onRouterSettingsChange()"></label>
+        <label class="floor-control" *ngIf="layout.floors > 1"><span>Router floor</span><select [(ngModel)]="router.floor" (ngModelChange)="onRouterSettingsChange()"><option *ngFor="let floor of floorOptions" [ngValue]="floor">{{ floorLabel(floor) }}</option></select></label>
+        <small>Drag or adjust these controls; the 3D model and estimates stay in sync. This does not connect to physical router hardware.</small>
+      </section>
       <div class="divider"></div>
       <div class="step-heading spot-head"><div class="step-num">02</div><div><div class="eyebrow">WHERE IT MATTERS</div><h2>Your everyday spots</h2></div><span class="count-pill">{{ activities.length }}</span></div>
-      <p class="small-copy">Tell us where Wi-Fi needs to show up.</p>
+      <p class="small-copy">Choose spots and set importance from 1 (low) to 5 (high).</p>
       <div class="spot-list">
         <div class="spot-row" *ngFor="let spot of activities; trackBy: trackSpot">
           <span class="spot-icon" ><span>{{ spot.icon }}</span></span>
           <span class="spot-info"><strong>{{ spot.name }}</strong><small>{{ roomForSpot(spot) }}</small></span>
           <span class="spot-strength" [style.background]="calcSignal(spot.x,spot.z,spot.floor) >= -67 ? '#70c89e' : '#f1ab55'"></span>
-          <button class="remove-spot" (click)="removeSpot(spot.id)" aria-label="Remove spot">×</button>
+          <select class="priority-select" [ngModel]="spot.priority ?? 3" (ngModelChange)="setActivityPriority(spot.id, +$event)" [attr.aria-label]="'Importance for ' + spot.name"><option *ngFor="let priority of [1,2,3,4,5]" [ngValue]="priority">{{ priority }}</option></select>
+          <button class="remove-spot" (click)="removeSpot(spot.id)" [attr.aria-label]="'Remove ' + spot.name">×</button>
         </div>
-        <button class="add-spot" [class.active]="addSpotMode" (click)="toggleAddSpot()"><span>＋</span>{{ addSpotMode ? 'Click your 3D home to place it' : 'Add a spot in your home' }}</button>
+        <div class="add-spot-controls"><select [(ngModel)]="newActivityType" aria-label="New activity type"><option *ngFor="let type of activityTypes" [ngValue]="type.name">{{ type.name }}</option></select><button class="add-spot" [class.active]="addSpotMode" (click)="toggleAddSpot()"><span>＋</span>{{ addSpotMode ? 'Click home to place' : 'Add activity' }}</button></div>
       </div>
       <div class="sidebar-tip"><span class="tip-icon">✦</span><span><strong>Pro tip</strong> Place spots where buffering hurts most. We’ll optimize for them.</span></div>
-      <div class="sidebar-bottom"><span class="privacy-dot"></span> Just a simulation. No Wi-Fi scanning, no data leaves your home.</div>
+      <div class="sidebar-bottom"><span class="privacy-dot"></span> Planning estimate only · no Wi-Fi scanning</div>
     </aside>
 
     <section class="main-panel">
       <div class="panel-toolbar">
         <div class="view-label"><span class="tiny-live"></span><strong>3D HOME VIEW</strong><span class="separator">/</span><span>{{ layout.title }} · {{ layout.floors }} {{ layout.floors === 1 ? 'floor' : 'floors' }}</span></div>
         <div class="toolbar-controls">
-          <div class="segmented" aria-label="Signal frequency"><button *ngFor="let option of ['2.4 GHz','5 GHz','6 GHz']" [class.active]="band===option" (click)="band=option;calculateScores()">{{ option }}</button></div>
+          <div class="segmented" aria-label="Signal frequency"><button *ngFor="let option of bands" [class.active]="band===option" (click)="band=option;calculateScores()">{{ option }}</button></div>
           <button class="view-tool" [class.active]="showCoverage" (click)="showCoverage=!showCoverage;updateSignal()"><span class="heat-icon">◉</span> Signal</button>
         </div>
       </div>
@@ -44,8 +53,8 @@
         <div #viewport class="three-viewport" [class.place-mode]="addSpotMode"></div>
         <div class="canvas-top-left"><span class="scene-tag"><i></i> LIVE SIMULATION</span><span class="scene-tag asset-tag">PBR FURNITURE · CC0</span><span class="scene-hint">Drag router to move · Drag empty space to orbit</span></div>
         <div class="signal-legend"><span class="legend-title">SIGNAL STRENGTH</span><div class="legend-scale"><i class="excellent"></i><i class="good"></i><i class="fair"></i><i class="weak"></i></div><div class="legend-values"><span>Excellent</span><span>Weak</span></div><div class="dbm-scale">−45 dBm <span>→</span> −80 dBm</div></div>
-        <div class="router-caption"><span class="router-dot"></span> YOUR ROUTER <b>{{ router.x | number:'1.1-1' }}, {{ router.z | number:'1.1-1' }}</b></div>
-        <div class="floor-switcher" *ngIf="layout.floors > 1"><button *ngFor="let floor of [0,1]" [class.active]="currentFloor===floor" (click)="setFloor(floor)">{{ floor === 0 ? 'Ground' : 'First' }}</button></div>
+        <div class="router-caption"><span class="router-dot"></span> ROUTER · {{ floorLabel(router.floor) }} <b>{{ router.x | number:'1.1-1' }}, {{ router.z | number:'1.1-1' }} m</b><span class="router-power">{{ router.txPowerDbm }} dBm</span></div>
+        <div class="floor-switcher" *ngIf="layout.floors > 1"><button *ngFor="let floor of floorOptions" [class.active]="currentFloor===floor" (click)="setFloor(floor)">{{ floorLabel(floor) }}</button></div>
         <div class="canvas-zoom"><button (click)="camera.position.multiplyScalar(.88);controls.update()">＋</button><button (click)="camera.position.multiplyScalar(1.12);controls.update()">−</button><button (click)="camera.position.set(12,14,16);controls.target.set(4.5,0,4);controls.update()">⌂</button></div>
       </div>
 
@@ -59,7 +68,7 @@
       <div class="insight-header"><div><div class="eyebrow">YOUR WI-FI STORY</div><h2>The quick read</h2></div><span class="sparkle-small">✳</span></div>
       <div class="coverage-card"><div class="coverage-top"><div><div class="eyebrow">HOME COVERAGE</div><div class="coverage-number">{{ coverage }}<span>%</span></div></div><div class="coverage-ring" [style.--coverage]="coverage + '%'" ><span>{{ coverage >= 80 ? '☺' : '◡' }}</span></div></div><div class="coverage-bar"><i [style.width.%]="coverage"></i></div><div class="coverage-caption"><span>{{ coverage >= 80 ? 'Looking pretty good' : 'A few rooms could use love' }}</span><strong>{{ weakCount }} {{ weakCount === 1 ? 'room' : 'rooms' }} need attention</strong></div></div>
       <div class="activity-heading"><div><div class="eyebrow">YOUR PLACES, YOUR SIGNAL</div><h3>Room-by-room</h3></div><span class="estimate-tag">ESTIMATED</span></div>
-      <div class="room-list"><div class="room-row" *ngFor="let item of roomScores"><span class="room-dot" [style.background]="item.color"></span><span class="room-name">{{ item.room.name }}<small *ngIf="layout.floors>1">{{ item.room.floor===0 ? 'Ground' : 'First' }} floor</small></span><span class="room-status" [style.color]="item.color">{{ item.label }}</span><span class="room-dbm">{{ item.dbm }}<small>dBm</small></span></div></div>
+      <div class="room-list"><div class="room-row" *ngFor="let item of roomScores"><span class="room-dot" [style.background]="item.color"></span><span class="room-name">{{ item.room.name }}<small *ngIf="layout.floors>1">{{ floorLabel(item.room.floor) }} floor</small></span><span class="room-status" [style.color]="item.color">{{ item.label }}</span><span class="room-dbm">{{ item.dbm }}<small>dBm</small></span></div></div>
       <div class="signal-note"><span>ⓘ</span><span><strong>Real-world signal varies.</strong> Walls, appliances and your router model all make a difference. Use this as a helpful guide, not a guarantee.</span></div>
       <div class="mini-stat-row"><div><span class="stat-icon">⌁</span><span><small>AVG AT YOUR SPOTS</small><strong>{{ avgSignal }} <i>dBm</i></strong></span></div><div><span class="stat-icon warm">⌖</span><span><small>FREQUENCY</small><strong>{{ band }}</strong></span></div></div>
       <div class="insights-footer"><span class="api-indicator" [class.offline]="apiState!=='Live'"></span> {{ apiState === 'Live' ? 'Powered by your home model' : 'Local simulation · API reconnecting' }}</div>

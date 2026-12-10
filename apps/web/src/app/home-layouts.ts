@@ -1,6 +1,6 @@
 export interface Room { id: string; name: string; x: number; z: number; w: number; d: number; floor: number; kind: string; }
 export interface Layout { id: string; title: string; meta: string; floors: number; rooms: Room[]; }
-export interface ActivitySpot { id: number; name: string; icon: string; x: number; z: number; floor: number; }
+export interface ActivitySpot { id: number; name: string; icon: string; x: number; z: number; floor: number; priority?: number; }
 export const LAYOUTS: Layout[] = [
   { id: '1bhk', title: '1 BHK', meta: 'Cozy · 58 m²', floors: 1, rooms: [
     { id: 'living', name: 'Living room', x: 0, z: 0, w: 5.2, d: 4.2, floor: 0, kind: 'living' }, { id: 'bed', name: 'Bedroom', x: 5.2, z: 0, w: 3.6, d: 4.2, floor: 0, kind: 'bed' }, { id: 'kitchen', name: 'Kitchen', x: 0, z: 4.2, w: 3.1, d: 3, floor: 0, kind: 'kitchen' }, { id: 'bath', name: 'Bath', x: 3.1, z: 4.2, w: 2.1, d: 3, floor: 0, kind: 'bath' }, { id: 'study', name: 'Study nook', x: 5.2, z: 4.2, w: 3.6, d: 3, floor: 0, kind: 'study' }] },
