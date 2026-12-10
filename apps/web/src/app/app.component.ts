@@ -3,8 +3,15 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ActivitySpot, LAYOUTS, Layout, Room } from './home-layouts';
 import { HttpClient } from '@angular/common/http';
+
+const FURNITURE_FILES: Record<string, string> = {
+  sofa: 'Sofa_01/1k/Sofa_01_1k.gltf', armchair: 'ArmChair_01/1k/ArmChair_01_1k.gltf', coffeeTable: 'CoffeeTable_01/1k/CoffeeTable_01_1k.gltf',
+  bed: 'GothicBed_01/1k/GothicBed_01_1k.gltf', desk: 'SchoolDesk_01/1k/SchoolDesk_01_1k.gltf', deskChair: 'SchoolChair_01/1k/SchoolChair_01_1k.gltf',
+  diningTable: 'dining_table/1k/dining_table_1k.gltf', diningChair: 'dining_chair_02/1k/dining_chair_02_1k.gltf', sideTable: 'WoodenTable_01/1k/WoodenTable_01_1k.gltf'
+};
 
 @Component({ selector: 'wifi-root', standalone: true, imports: [CommonModule, FormsModule], templateUrl: './app.component.html' })
 export class AppComponent implements AfterViewInit, OnDestroy {
@@ -18,6 +25,9 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   coverage = 0; avgSignal = -58; weakCount = 0; apiState = 'Connecting';
   private scene!: THREE.Scene; camera!: THREE.PerspectiveCamera; private renderer!: THREE.WebGLRenderer; controls!: OrbitControls;
   private house = new THREE.Group(); private signalLayer = new THREE.Group(); private markers = new THREE.Group(); private routerObject!: THREE.Group;
+  private furnitureLoader = new GLTFLoader();
+  private furnitureTemplates = new Map<string, THREE.Group>();
+  private furnitureRequests = new Map<string, Promise<THREE.Group | null>>();
   private raycaster = new THREE.Raycaster(); private pointer = new THREE.Vector2(); private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private draggingRouter = false; private resizeObserver?: ResizeObserver; private animationId = 0;
   private simTimer?: ReturnType<typeof setTimeout>; private lastAlertKey = '';
@@ -98,40 +108,136 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   setToast(message: string): void { this.toast = message; setTimeout(() => this.toast = '', 2800); }
 
   private initScene(): void {
-    const el = this.viewport.nativeElement; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#e9eee9');
+    const el = this.viewport.nativeElement; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color('#e9e5dc');
     this.camera = new THREE.PerspectiveCamera(36, el.clientWidth / el.clientHeight, 0.1, 100); this.camera.position.set(12, 14, 16);
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.setSize(el.clientWidth, el.clientHeight); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.outputColorSpace = THREE.SRGBColorSpace; el.appendChild(this.renderer.domElement);
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement); this.controls.enableDamping = true; this.controls.target.set(4.5, 0, 4); this.controls.maxPolarAngle = Math.PI * 0.48; this.controls.minDistance = 8; this.controls.maxDistance = 28;
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x859188, 2.1)); const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(-5, 14, 8); sun.castShadow = true; this.scene.add(sun);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#e9eee9', roughness: 1 })); ground.rotation.x = -Math.PI/2; ground.position.y = -0.2; ground.receiveShadow = true; this.scene.add(ground);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); this.renderer.setSize(el.clientWidth, el.clientHeight); this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap; this.renderer.outputColorSpace = THREE.SRGBColorSpace; this.renderer.toneMapping = THREE.ACESFilmicToneMapping; this.renderer.toneMappingExposure = 1.08; el.appendChild(this.renderer.domElement);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement); this.controls.enableDamping = true; this.controls.dampingFactor = .065; this.controls.target.set(4.5, 0, 4); this.controls.maxPolarAngle = Math.PI * 0.48; this.controls.minDistance = 8; this.controls.maxDistance = 28;
+    this.scene.add(new THREE.HemisphereLight(0xfffbf2, 0x827768, 1.9), new THREE.AmbientLight(0xfff5e8, .55)); const sun = new THREE.DirectionalLight(0xffefcf, 3.3); sun.position.set(-5, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.camera.left = -14; sun.shadow.camera.right = 14; sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14; this.scene.add(sun);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#ddd8ce', roughness: .96 })); ground.rotation.x = -Math.PI/2; ground.position.y = -0.2; ground.receiveShadow = true; this.scene.add(ground);
     this.scene.add(this.house, this.signalLayer, this.markers); this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown); this.renderer.domElement.addEventListener('pointermove', this.onPointerMove); this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
     this.resizeObserver = new ResizeObserver(() => { const w = el.clientWidth, h = el.clientHeight; this.camera.aspect = w/h; this.camera.updateProjectionMatrix(); this.renderer.setSize(w,h); }); this.resizeObserver.observe(el);
     const animate = () => { this.animationId = requestAnimationFrame(animate); this.controls.update(); this.renderer.render(this.scene, this.camera); }; animate();
   }
-  private clearGroup(group: THREE.Group): void { while (group.children.length) { const child = group.children.pop()!; child.traverse(obj => { if (obj instanceof THREE.Mesh) { obj.geometry.dispose(); const mats = Array.isArray(obj.material) ? obj.material : [obj.material]; mats.forEach(m => m.dispose()); } }); } }
+  private clearGroup(group: THREE.Group): void {
+    while (group.children.length) {
+      const child = group.children.pop()!;
+      child.traverse(obj => {
+        if (!(obj instanceof THREE.Mesh) || obj.userData['sharedAsset']) return;
+        obj.geometry.dispose();
+        const materials = Array.isArray(obj.material) ? obj.material : [obj.material];
+        materials.forEach(material => {
+          Object.values(material).forEach(value => { if (value instanceof THREE.Texture) value.dispose(); });
+          material.dispose();
+        });
+      });
+    }
+  }
+  private makeFloorMaterial(room: Room): THREE.MeshStandardMaterial {
+    if (room.kind === 'balcony' || room.kind === 'bath') return new THREE.MeshStandardMaterial({ color: room.kind === 'bath' ? '#d4d0c7' : '#c7c6b6', roughness: .82 });
+    const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext('2d')!; const boards = ['#d1b895', '#c9ae88', '#d9c5a5', '#c4a981', '#d4bd9a'];
+    ctx.fillStyle = '#cdb38f'; ctx.fillRect(0, 0, 512, 512);
+    for (let row = 0; row < 12; row++) {
+      const h = 42 + (row % 3) * 2, y = row * 43;
+      let x = row % 2 ? -90 : -20;
+      while (x < 512) {
+        const width = 105 + ((row * 37 + Math.round(x)) % 80);
+        ctx.fillStyle = boards[(row + Math.round(x / 30) + 10) % boards.length]; ctx.fillRect(x + 1, y + 1, width - 2, h - 2);
+        ctx.strokeStyle = 'rgba(91,66,43,.09)'; ctx.lineWidth = 1;
+        for (let g = 0; g < 4; g++) { ctx.beginPath(); const gy = y + 7 + g * 8; ctx.moveTo(x + 7, gy); ctx.bezierCurveTo(x + width * .3, gy - 2, x + width * .65, gy + 2, x + width - 8, gy); ctx.stroke(); }
+        x += width;
+      }
+    }
+    const texture = new THREE.CanvasTexture(canvas); texture.colorSpace = THREE.SRGBColorSpace; texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    return new THREE.MeshStandardMaterial({ map: texture, roughness: .82, metalness: 0 });
+  }
+  private addRoomLight(room: Room, floorY: number): void {
+    const lamp = new THREE.PointLight(0xffd9a6, 3.1, 6.2, 2); lamp.position.set(room.x + room.w * .5, floorY + 2.35, room.z + room.d * .5); lamp.castShadow = false; this.house.add(lamp);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(.13, .23, .12, 20), new THREE.MeshStandardMaterial({ color: '#ead9bd', roughness: .7, emissive: '#9a7041', emissiveIntensity: .14 })); shade.position.copy(lamp.position); shade.castShadow = true; this.house.add(shade);
+  }
   private buildHouse(): void {
     if (!this.scene) return; this.clearGroup(this.house); const yStep = 3.5;
     for (let f=0; f<this.layout.floors; f++) {
       const rooms = this.layout.rooms.filter(r => r.floor === f);
       for (const room of rooms) {
-        const floor = new THREE.Mesh(new THREE.BoxGeometry(room.w, 0.12, room.d), new THREE.MeshStandardMaterial({ color: room.kind === 'balcony' ? '#c7d7c4' : '#f4f1e8', roughness: 0.85 })); floor.position.set(room.x+room.w/2, f*yStep, room.z+room.d/2); floor.receiveShadow = true; floor.userData['room'] = room.id; this.house.add(floor);
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(room.w, 0.12, room.d), this.makeFloorMaterial(room)); floor.position.set(room.x+room.w/2, f*yStep, room.z+room.d/2); floor.receiveShadow = true; floor.userData['room'] = room.id; this.house.add(floor);
         this.addWall(room.x, room.z, room.w, 0.13, f*yStep, true); this.addWall(room.x, room.z+room.d, room.w, 0.13, f*yStep, true); this.addWall(room.x, room.z, room.d, 0.13, f*yStep, false); this.addWall(room.x+room.w, room.z, room.d, 0.13, f*yStep, false);
         const label = this.makeLabel(room.name.toUpperCase()); label.position.set(room.x+room.w/2, f*yStep+0.15, room.z+room.d/2); this.house.add(label);
         this.addFurniture(room, f*yStep);
+        this.addRoomLight(room, f*yStep);
       }
     }
     this.createRouter(); this.updateRouterPosition(); this.buildMarkers(); this.updateSignal();
     this.camera.position.set(12, this.layout.floors === 2 ? 17 : 14, 16); this.controls.target.set(4.6, this.layout.floors === 2 ? 2 : 0, 4); this.controls.update();
   }
   private addWall(x: number, z: number, length: number, thickness: number, y: number, horizontal: boolean): void {
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? length : thickness, 2.15, horizontal ? thickness : length), new THREE.MeshStandardMaterial({ color: '#d9ded7', roughness: 0.9 })); wall.position.set(x+(horizontal?length/2:0), y+1.13, z+(horizontal?0:length/2)); wall.castShadow = true; wall.receiveShadow = true; this.house.add(wall);
+    const wallHeight = 1.42;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? length : thickness, wallHeight, horizontal ? thickness : length), new THREE.MeshStandardMaterial({ color: '#eee8dd', roughness: .86 }));
+    wall.position.set(x+(horizontal?length/2:0), y+wallHeight/2+.06, z+(horizontal?0:length/2)); wall.castShadow = true; wall.receiveShadow = true; this.house.add(wall);
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(horizontal ? length+.025 : thickness+.025, .075, horizontal ? thickness+.025 : length+.025), new THREE.MeshStandardMaterial({ color: '#c8b79f', roughness: .72 }));
+    trim.position.set(wall.position.x, y+wallHeight+.095, wall.position.z); trim.castShadow = true; this.house.add(trim);
   }
-  private addFurniture(room: Room, y: number): void {
-    const addBox=(x:number,z:number,w:number,d:number,h:number,color:string)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.78}));mesh.position.set(x,y+h/2+.08,z);mesh.castShadow=true;this.house.add(mesh);};
-    if (room.kind==='living') { addBox(room.x+room.w*.55,room.z+room.d*.3,room.w*.3,.85,.55,'#b2a28f'); addBox(room.x+room.w*.26,room.z+room.d*.58,.9,.9,.22,'#d8c7a9'); }
-    if (room.kind==='bed') { addBox(room.x+room.w*.53,room.z+room.d*.46,room.w*.48,room.d*.37,.42,'#c7b5a0'); addBox(room.x+room.w*.53,room.z+room.d*.25,room.w*.45,.25,.55,'#ebe1d4'); }
-    if (room.kind==='kitchen') { addBox(room.x+room.w*.45,room.z+room.d*.24,room.w*.8,.55,.9,'#c8c9bd'); addBox(room.x+room.w*.5,room.z+room.d*.65,.85,.55,.9,'#c8c9bd'); }
-    if (room.kind==='study') addBox(room.x+room.w*.6,room.z+room.d*.66,1.15,.55,.72,'#c1b29a');
+  private addFurniture(room: Room, floorY: number): void {
+    if (room.kind === 'living') {
+      this.addRealFurniture('sofa', room.x + room.w*.52, room.z + room.d*.24, Math.min(2.25, room.w*.52), .94, floorY);
+      this.addRealFurniture('coffeeTable', room.x + room.w*.53, room.z + room.d*.59, 1.25, .72, floorY);
+      this.addRealFurniture('armchair', room.x + room.w*.16, room.z + room.d*.58, .88, .85, floorY, Math.PI/2);
+      this.addTV(room, floorY);
+    }
+    if (room.kind === 'bed') {
+      this.addRealFurniture('bed', room.x + room.w*.52, room.z + room.d*.5, Math.min(1.85, room.w*.58), Math.min(2.18, room.d*.62), floorY);
+      this.addProxyBox(room.x + room.w*.14, floorY+.36, room.z + room.d*.24, .42, .68, .42, '#a9825e', Math.PI/2);
+    }
+    if (room.kind === 'kitchen') {
+      this.addRealFurniture('diningTable', room.x + room.w*.51, room.z + room.d*.5, Math.min(1.7, room.w*.58), Math.min(.95, room.d*.34), floorY);
+      this.addRealFurniture('diningChair', room.x + room.w*.23, room.z + room.d*.49, .58, .58, floorY, Math.PI/2);
+      this.addRealFurniture('diningChair', room.x + room.w*.79, room.z + room.d*.49, .58, .58, floorY, -Math.PI/2);
+      this.addProxyBox(room.x + room.w*.5, floorY+.48, room.z + room.d*.09, room.w*.76, .54, .44, '#d9d3c7');
+    }
+    if (room.kind === 'study') {
+      this.addRealFurniture('desk', room.x + room.w*.54, room.z + room.d*.69, Math.min(1.28, room.w*.48), .78, floorY);
+      this.addRealFurniture('deskChair', room.x + room.w*.54, room.z + room.d*.42, .58, .58, floorY, Math.PI);
+      this.addRealFurniture('sideTable', room.x + room.w*.16, room.z + room.d*.72, .62, .45, floorY);
+    }
+  }
+  private addProxyBox(x: number, y: number, z: number, width: number, height: number, depth: number, color: string, rotation = 0): void {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), new THREE.MeshStandardMaterial({ color, roughness: .72 }));
+    mesh.position.set(x, y, z); mesh.rotation.y = rotation; mesh.castShadow = true; mesh.receiveShadow = true; this.house.add(mesh);
+  }
+  private makeFurnitureProxy(asset: string, width: number, depth: number): THREE.Group {
+    const group = new THREE.Group(); const wood = new THREE.MeshStandardMaterial({ color: '#a17a55', roughness: .7 }); const fabric = new THREE.MeshStandardMaterial({ color: asset === 'sofa' ? '#85978a' : '#e7dcc8', roughness: .92 });
+    const box = (w:number,h:number,d:number,x:number,y:number,z:number,material:THREE.Material) => { const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material); mesh.position.set(x,y,z); mesh.castShadow=true; mesh.receiveShadow=true; group.add(mesh); };
+    if (asset === 'sofa' || asset === 'armchair') {
+      const seatW=width*.78, seatD=depth*.72; box(seatW,.2,seatD,0,.42,0,fabric); box(seatW,.52,.16,0,.68,-seatD*.39,fabric); box(.16,.42,seatD,-width*.42,.54,0,wood); box(.16,.42,seatD,width*.42,.54,0,wood);
+    } else if (asset === 'bed') { box(width,.25,depth,0,.28,0,wood); box(width*.95,.18,depth*.84,0,.49,0,fabric); box(width,.72,.12,0,.52,-depth*.48,wood); box(width*.36,.1,.24,-width*.24,.66,-depth*.3,fabric); box(width*.36,.1,.24,width*.24,.66,-depth*.3,fabric); }
+    else { box(width,.1,depth,0,.72,0,wood); for(const sx of [-1,1])for(const sz of [-1,1])box(.055,.68,.055,sx*width*.43,.36,sz*depth*.4,wood); }
+    return group;
+  }
+  private loadFurnitureTemplate(asset: string): Promise<THREE.Group | null> {
+    const cached=this.furnitureTemplates.get(asset); if(cached)return Promise.resolve(cached);
+    const pending=this.furnitureRequests.get(asset); if(pending)return pending;
+    const filename=FURNITURE_FILES[asset]; if(!filename)return Promise.resolve(null);
+    const request=this.furnitureLoader.loadAsync(`/assets/models/polyhaven/${filename}`).then(gltf=>{const template=gltf.scene;this.furnitureTemplates.set(asset,template);return template;}).catch(error=>{console.warn(`Furniture model ${asset} could not load; using the local proxy.`,error);return null;});
+    this.furnitureRequests.set(asset,request); return request;
+  }
+  private addRealFurniture(asset: string, x: number, z: number, targetWidth: number, targetDepth: number, floorY: number, rotation = 0): void {
+    const anchor=new THREE.Group(); anchor.position.set(x,floorY+.075,z); anchor.rotation.y=rotation; anchor.userData['assetKey']=asset;
+    anchor.add(this.makeFurnitureProxy(asset,targetWidth,targetDepth)); this.house.add(anchor);
+    this.loadFurnitureTemplate(asset).then(template=>{
+      if(!template || anchor.parent!==this.house)return;
+      this.clearGroup(anchor);
+      const model=template.clone(true); model.traverse(object=>{if(object instanceof THREE.Mesh){object.userData['sharedAsset']=true;object.castShadow=true;object.receiveShadow=true;}});
+      model.updateMatrixWorld(true); const bounds=new THREE.Box3().setFromObject(model), size=bounds.getSize(new THREE.Vector3()), center=bounds.getCenter(new THREE.Vector3());
+      const fit=Math.min(targetWidth/Math.max(size.x,.01),targetDepth/Math.max(size.z,.01),1.55); model.scale.setScalar(fit);
+      model.position.set(-center.x*fit,-bounds.min.y*fit,-center.z*fit); anchor.add(model);
+    });
+  }
+  private addTV(room: Room, floorY: number): void {
+    const standX=room.x+room.w*.52, z=room.z+.19;
+    this.addProxyBox(standX,floorY+.32,z,.95,.5,.28,'#9b7757');
+    const screen=new THREE.Mesh(new THREE.BoxGeometry(1.28,.77,.075),new THREE.MeshPhysicalMaterial({color:'#17211e',roughness:.16,metalness:.22,clearcoat:.8}));
+    screen.position.set(standX,floorY+1.08,z+.12);screen.castShadow=true;this.house.add(screen);
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(1.18,.67),new THREE.MeshBasicMaterial({color:'#243c37'}));panel.position.set(standX,floorY+1.08,z+.162);this.house.add(panel);
   }
   private makeLabel(text: string): THREE.Sprite { const c=document.createElement('canvas'); c.width=256;c.height=64; const ctx=c.getContext('2d')!; ctx.fillStyle='rgba(255,255,255,.86)';ctx.beginPath();ctx.roundRect(4,4,248,56,20);ctx.fill();ctx.fillStyle='#67736b';ctx.font='600 23px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,128,33);const texture=new THREE.CanvasTexture(c);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));sprite.scale.set(2.1,.52,1);sprite.renderOrder=8;return sprite; }
   private createRouter(): void {
