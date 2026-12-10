@@ -105,7 +105,6 @@ export class ModelLibrary {
       if (!mesh.isMesh) return;
       const material = mesh.material as THREE.MeshStandardMaterial;
       if (!material) return;
-      material.side = THREE.FrontSide;
       if ('roughness' in material) material.roughness = Math.min(0.95, Math.max(0.35, material.roughness ?? 0.8));
       if ('metalness' in material) material.metalness = Math.min(0.35, material.metalness ?? 0.05);
       if ('envMapIntensity' in material) material.envMapIntensity = 0.6;
