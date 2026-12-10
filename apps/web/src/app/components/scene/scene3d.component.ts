@@ -76,14 +76,14 @@ interface FloorGroup {
       .host { position: absolute; inset: 0; }
       .host canvas { display: block; }
       .scene-tools {
-        position: absolute; right: 14px; bottom: 16px; z-index: 6;
+        position: absolute; right: 14px; bottom: 78px; z-index: 6;
         display: flex; align-items: center; gap: 6px;
       }
       .scene-tools .hud-cluster { padding: 4px 10px 4px 8px; gap: 10px; }
       .scene-tools .mini-label { display: flex; align-items: center; gap: 5px; padding: 0; }
       .scene-tools input[type='range'] { width: 92px; }
       .scene-hint {
-        position: absolute; left: 14px; bottom: 16px; z-index: 6;
+        position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 6;
         display: flex; align-items: center; gap: 7px;
         font-size: 10.5px; color: var(--muted);
         background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
@@ -97,6 +97,7 @@ interface FloorGroup {
         font-size: 11.5px; color: var(--muted); z-index: 8;
       }
       .scene-loading sf-icon { width: 15px; height: 15px; color: var(--mint); }
+      @media (max-width: 1200px) { .scene-hint { display: none; } }
       @media (max-width: 860px) {
         .scene-hint { display: none; }
         .scene-tools {

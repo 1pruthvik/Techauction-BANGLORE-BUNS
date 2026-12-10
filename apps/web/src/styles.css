@@ -904,6 +904,7 @@ kbd {
 /* Tablets and small laptops: the inspector becomes a drawer over the map. */
 @media (min-width: 861px) and (max-width: 1120px) {
   .body { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .toasts { bottom: 84px; }
   .inspector {
     position: absolute;
     top: 0;

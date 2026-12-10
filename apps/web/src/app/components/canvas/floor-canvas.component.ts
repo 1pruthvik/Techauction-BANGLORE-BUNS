@@ -80,7 +80,7 @@ const MAX_ZOOM = 260;
       :host { position: absolute; inset: 0; display: block; overflow: hidden; touch-action: none; }
       .map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
       .zoom-controls {
-        position: absolute; right: 14px; bottom: 58px; z-index: 5;
+        position: absolute; right: 14px; bottom: 78px; z-index: 5;
         display: flex; flex-direction: column; gap: 2px; padding: 4px;
         background: var(--panel); border: 1px solid var(--line); border-radius: 11px;
         backdrop-filter: blur(14px); box-shadow: var(--shadow);

@@ -198,6 +198,7 @@ const VIEWS: ViewTab[] = [
           }
 
           <div class="stage-hud bottom">
+            <span class="spacer"></span>
             <div class="coverage-strip">
               <div class="row between" style="width:100%">
                 <span class="eyebrow">{{ store.floor().name }} · {{ bandLabel() }}</span>
@@ -212,7 +213,6 @@ const VIEWS: ViewTab[] = [
                 }
               </div>
             </div>
-            <span class="spacer"></span>
           </div>
         </main>
 
