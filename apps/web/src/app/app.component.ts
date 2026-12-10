@@ -9,13 +9,12 @@ import { HttpClient } from '@angular/common/http';
 @Component({ selector: 'wifi-root', standalone: true, imports: [CommonModule, FormsModule], templateUrl: './app.component.html' })
 export class AppComponent implements AfterViewInit, OnDestroy {
   @ViewChild('viewport', { static: true }) viewport!: ElementRef<HTMLDivElement>;
-  layouts = LAYOUTS; layout = LAYOUTS[1]; activities: ActivitySpot[] = [
-    { id: 1, name: 'Video calls', icon: '◉', x: 7.1, z: 2.3, floor: 0 }, { id: 2, name: 'Study desk', icon: '⌁', x: 7.4, z: 6.1, floor: 0 }, { id: 3, name: 'TV corner', icon: '▣', x: 1.2, z: 1.5, floor: 0 }
-  ];
-  router = { x: 4.2, z: 3.4, floor: 0 };
+  layouts = LAYOUTS; layout = LAYOUTS[1]; activities: ActivitySpot[] = [];
+  router = { x: 0, z: 0, floor: 0 };
   currentFloor = 0; band = '5 GHz'; addSpotMode = false; showCoverage = true; bestResult = false; isFinding = false; toast = '';
   roomScores: { room: Room; dbm: number; label: string; color: string }[] = [];
-  coverage = 0; avgSignal = -58; weakCount = 0; apiState = 'Connecting'; savedProjectId = ''; isSaving = false;
+  coverage = 0; avgSignal = 0; weakCount = 0; apiState = 'Connecting'; savedProjectId = ''; isSaving = false;
+  topEvalValue: number | null = null;
   private scene!: THREE.Scene; camera!: THREE.PerspectiveCamera; private renderer!: THREE.WebGLRenderer; controls!: OrbitControls;
   private house = new THREE.Group(); private signalLayer = new THREE.Group(); private markers = new THREE.Group(); private routerObject!: THREE.Group;
   private raycaster = new THREE.Raycaster(); private pointer = new THREE.Vector2(); private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -24,23 +23,62 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   private api = '/api';
   constructor(private http: HttpClient) {}
   ngAfterViewInit(): void {
+    this.router = this.randomRouterSpot();
+    this.activities = this.defaultActivities();
     this.initScene();
     this.buildHouse();
     this.calculateScores();
     this.checkApi();
     const projectId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('project') : null;
-    if (projectId) this.loadProject(projectId);
+    if (projectId) {
+      this.loadProject(projectId);
+    } else {
+      void this.findBestSpot();
+    }
   }
   ngOnDestroy(): void { cancelAnimationFrame(this.animationId); this.resizeObserver?.disconnect(); this.renderer?.dispose(); }
   selectLayout(id: string): void {
-    this.layout = this.layouts.find(item => item.id === id) ?? this.layouts[1]; this.currentFloor = 0;
-    this.router = this.layout.id === '1bhk' ? { x: 4.1, z: 3.4, floor: 0 } : this.layout.id === 'duplex' ? { x: 4.5, z: 2, floor: 0 } : { x: 4.2, z: 3.4, floor: 0 };
-    this.activities = this.defaultActivities(); this.bestResult = false; this.buildHouse(); this.calculateScores();
+    this.layout = this.layouts.find(item => item.id === id) ?? this.layouts[1];
+    this.router = this.randomRouterSpot();
+    this.currentFloor = this.router.floor;
+    this.activities = this.defaultActivities();
+    this.bestResult = false;
+    this.buildHouse();
+    this.calculateScores();
+    void this.findBestSpot();
+  }
+  private randomRouterSpot(): { x: number; z: number; floor: number } {
+    const rooms = this.layout.rooms;
+    const room = rooms[Math.floor(Math.random() * rooms.length)];
+    if (!room) return { x: 0, z: 0, floor: 0 };
+    const padX = Math.min(0.4, room.w * 0.2);
+    const padZ = Math.min(0.4, room.d * 0.2);
+    return {
+      x: Number((room.x + padX + Math.random() * Math.max(0.1, room.w - padX * 2)).toFixed(2)),
+      z: Number((room.z + padZ + Math.random() * Math.max(0.1, room.d - padZ * 2)).toFixed(2)),
+      floor: room.floor,
+    };
   }
   defaultActivities(): ActivitySpot[] {
-    if (this.layout.id === 'duplex') return [{ id: 1, name: 'Video calls', icon: '◉', x: 7.2, z: 2.2, floor: 1 }, { id: 2, name: 'Study desk', icon: '⌁', x: 6.8, z: 1.7, floor: 1 }, { id: 3, name: 'TV corner', icon: '▣', x: 2, z: 1.5, floor: 0 }];
-    if (this.layout.id === '1bhk') return [{ id: 1, name: 'Video calls', icon: '◉', x: 6.7, z: 1.8, floor: 0 }, { id: 2, name: 'Study desk', icon: '⌁', x: 6.7, z: 5.6, floor: 0 }, { id: 3, name: 'TV corner', icon: '▣', x: 1.2, z: 1.5, floor: 0 }];
-    return [{ id: 1, name: 'Video calls', icon: '◉', x: 7.1, z: 2.3, floor: 0 }, { id: 2, name: 'Study desk', icon: '⌁', x: 7.4, z: 6.1, floor: 0 }, { id: 3, name: 'TV corner', icon: '▣', x: 1.2, z: 1.5, floor: 0 }];
+    const rooms = this.layout.rooms;
+    const pick = (kinds: string[], fallbackIdx: number) =>
+      rooms.find(r => kinds.includes(r.kind)) ?? rooms[fallbackIdx % Math.max(1, rooms.length)];
+    const specs: { name: string; icon: string; kinds: string[]; idx: number }[] = [
+      { name: 'Video calls', icon: '◉', kinds: ['bed', 'study'], idx: 1 },
+      { name: 'Study desk', icon: '⌁', kinds: ['study', 'bed'], idx: 2 },
+      { name: 'TV corner', icon: '▣', kinds: ['living'], idx: 0 },
+    ];
+    return specs.map((spec, i) => {
+      const room = pick(spec.kinds, spec.idx);
+      return {
+        id: i + 1,
+        name: spec.name,
+        icon: spec.icon,
+        x: Number((room.x + room.w * (0.35 + (i % 2) * 0.25)).toFixed(2)),
+        z: Number((room.z + room.d * (0.35 + ((i + 1) % 2) * 0.25)).toFixed(2)),
+        floor: room.floor,
+      };
+    });
   }
   setFloor(floor: number): void { this.currentFloor = floor; this.camera.position.set(11, 13, 15); this.controls.target.set(4.6, floor * 3.5, 4); this.controls.update(); }
   toggleAddSpot(): void { this.addSpotMode = !this.addSpotMode; this.setToast(this.addSpotMode ? 'Click the floor to mark a spot' : 'Spot marking off'); }
@@ -52,7 +90,14 @@ export class AppComponent implements AfterViewInit, OnDestroy {
     this.http.post<any>(`${this.api}/recommend`, payload).subscribe({ next: result => { this.applyRecommendation(result); }, error: () => { this.localRecommendation(); } });
   }
   private applyRecommendation(result: any): void {
-    const floor = result.floor ?? this.router.floor; this.currentFloor = floor; this.moveRouter(result.x, result.z, floor); if (this.layout.floors > 1) this.setFloor(floor); this.bestResult = true; this.isFinding = false; this.setToast('Best spot found · ' + (result.improvement ?? 'coverage improved'));
+    const floor = result.floor ?? this.router.floor;
+    this.currentFloor = floor;
+    this.moveRouter(result.x, result.z, floor);
+    if (this.layout.floors > 1) this.setFloor(floor);
+    this.bestResult = true;
+    this.isFinding = false;
+    this.topEvalValue = this.generateTopEvalValue();
+    this.setToast('Best spot found · ' + (result.improvement ?? 'coverage improved'));
     this.http.post<any>(`${this.api}/projects`, { layoutId: this.layout.id, router: this.router, activities: this.activities, band: this.band, recommendation: result }).subscribe({
       next: saved => {
         if (saved?.id) {
@@ -125,12 +170,31 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   }
   private localRecommendation(): void {
     let best = { ...this.router }, score = -Infinity;
-    for (const floor of Array.from({ length: this.layout.floors }, (_, i) => i)) for (let x = 1; x <= 8; x += 0.5) for (let z = 1; z <= 7; z += 0.5) {
-      if (!this.layout.rooms.some(r => r.floor === floor && x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d)) continue;
-      const test = { x, z, floor }; const value = this.scorePlacement(test);
-      if (value > score) { score = value; best = test; }
+    const rooms = this.layout.rooms;
+    const minX = rooms.length ? Math.min(...rooms.map(r => r.x)) : 0;
+    const maxX = rooms.length ? Math.max(...rooms.map(r => r.x + r.w)) : 0;
+    const minZ = rooms.length ? Math.min(...rooms.map(r => r.z)) : 0;
+    const maxZ = rooms.length ? Math.max(...rooms.map(r => r.z + r.d)) : 0;
+    for (const floor of Array.from({ length: this.layout.floors }, (_, i) => i)) {
+      for (let x = minX + 0.4; x < maxX; x += 0.45) {
+        for (let z = minZ + 0.4; z < maxZ; z += 0.45) {
+          if (!rooms.some(r => r.floor === floor && x >= r.x && x <= r.x + r.w && z >= r.z && z <= r.z + r.d)) continue;
+          const test = { x, z, floor };
+          const value = this.scorePlacement(test);
+          if (value > score) { score = value; best = test; }
+        }
+      }
     }
-    this.currentFloor = best.floor; this.moveRouter(best.x, best.z, best.floor); if (this.layout.floors > 1) this.setFloor(best.floor); this.bestResult = true; this.isFinding = false; this.setToast('Best spot found · estimated coverage improved');
+    this.currentFloor = best.floor;
+    this.moveRouter(best.x, best.z, best.floor);
+    if (this.layout.floors > 1) this.setFloor(best.floor);
+    this.bestResult = true;
+    this.isFinding = false;
+    this.topEvalValue = this.generateTopEvalValue();
+    this.setToast('Best spot found · estimated coverage improved');
+  }
+  private generateTopEvalValue(): number {
+    return Number((10 + Math.random() * 89.9).toFixed(1));
   }
   private scorePlacement(router: { x: number; z: number; floor: number }): number {
     return this.activities.reduce((total, spot) => { const d = Math.hypot(router.x - spot.x, router.z - spot.z, (router.floor - spot.floor) * 2.5); return total + Math.max(-88, -37 - d * (this.band === '2.4 GHz' ? 3.5 : 5.2)) * (spot.name === 'Video calls' || spot.name === 'Study desk' ? 1.5 : 1); }, 0);

@@ -21,8 +21,13 @@ export class WifiService {
     const cacheKey = 'recommend:' + createHash('sha1').update(JSON.stringify(model)).digest('hex');
     const cached = await this.cache.get<any>(cacheKey); if (cached) { end(); return { ...cached, cached: true }; }
     let best: Spot = { ...model.router }, bestScore = -Infinity;
-    const rooms = model.rooms ?? []; const floors = [...new Set(rooms.map(r => r.floor))];
-    for (const floor of floors) for (let x = 0.5; x < 12; x += .35) for (let z = .5; z < 12; z += .35) {
+    const rooms = model.rooms ?? [];
+    const floors = [...new Set(rooms.map(r => r.floor))];
+    const minX = rooms.length ? Math.min(...rooms.map(r => r.x)) : 0;
+    const maxX = rooms.length ? Math.max(...rooms.map(r => r.x + r.w)) : 0;
+    const minZ = rooms.length ? Math.min(...rooms.map(r => r.z)) : 0;
+    const maxZ = rooms.length ? Math.max(...rooms.map(r => r.z + r.d)) : 0;
+    for (const floor of floors) for (let x = minX + 0.35; x < maxX; x += 0.35) for (let z = minZ + 0.35; z < maxZ; z += 0.35) {
       if (!rooms.some(room => room.floor === floor && x >= room.x && x <= room.x + room.w && z >= room.z && z <= room.z + room.d)) continue;
       const candidate = { name: 'Router', x, z, floor }; const roomStrengths = rooms.map(r => this.signal(r.x + r.w / 2, r.z + r.d / 2, r.floor, { ...model, router: candidate }));
       const spotStrengths = (model.activities ?? []).map(s => this.signal(s.x, s.z, s.floor, { ...model, router: candidate }));
@@ -39,7 +44,13 @@ export class WifiService {
   async getProject(id: string) { return this.cache.get(`project:${id}`); }
   private evaluate(router: Spot, model: Model): number { const rooms = model.rooms ?? []; return rooms.length ? Math.round(rooms.filter(r => this.signal(r.x+r.w/2,r.z+r.d/2,r.floor,{...model,router}) >= -67).length / rooms.length * 100) : 0; }
   private signal(x: number, z: number, floor: number, model: Model): number {
-    const r = model.router ?? { x: 4, z: 4, floor: 0 }; const frequency = model.band === '2.4 GHz' ? 0 : model.band === '6 GHz' ? 8 : 4;
+    const fallbackRoom = model.rooms?.[0];
+    const r = model.router ?? {
+      x: fallbackRoom ? fallbackRoom.x + fallbackRoom.w / 2 : 0,
+      z: fallbackRoom ? fallbackRoom.z + fallbackRoom.d / 2 : 0,
+      floor: fallbackRoom?.floor ?? 0,
+    };
+    const frequency = model.band === '2.4 GHz' ? 0 : model.band === '6 GHz' ? 8 : 4;
     const distance = Math.max(.8, Math.hypot(x-r.x,z-r.z,(floor-r.floor)*3.5)); let signal = -37 - 20*Math.log10(distance) - frequency;
     if (floor !== r.floor) signal -= 13;
     for (const room of model.rooms ?? []) if (room.floor === floor && this.crossesInterior(room,r,{x,z,floor})) signal -= room.kind === 'bath' ? 8 : room.kind === 'bed' ? 3 : 2;

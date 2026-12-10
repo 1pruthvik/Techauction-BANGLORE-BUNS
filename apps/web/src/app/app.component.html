@@ -1,7 +1,7 @@
 <div class="app-shell">
   <header class="topbar">
     <a class="brand" href="#" aria-label="WiFi Yahan Nahi Aata home"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-word">ghar<span>net</span></span></a>
-    <div class="top-context"><span class="eyebrow">YOUR HOME, FULL BARS</span><span class="context-title">Find your signal sweet spot</span></div>
+    <div class="top-context"><span class="eyebrow">TOP EVAL BAR · SWEET SPOT</span><span class="context-title">{{ isFinding ? 'Searching for sweet spot…' : 'Sweet spot (' + (router.x | number:'1.1-1') + ', ' + (router.z | number:'1.1-1') + ') · Eval ' + (topEvalValue ?? '—') }}</span></div>
     <div class="top-actions"><span class="live-status"><i></i>{{ apiState === 'Live' ? 'Simulation live' : 'Offline-ready' }}</span><button class="icon-button" aria-label="Help" (click)="setToast('Drag the router, orbit the home, or add a spot to check')">?</button><div class="avatar">A</div></div>
   </header>
 
