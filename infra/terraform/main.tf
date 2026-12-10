@@ -129,7 +129,7 @@ resource "aws_ecs_task_definition" "api" { family = "${local.name}-api"
   cpu = 512
   memory = 1024
   execution_role_arn = aws_iam_role.task_execution.arn
-  container_definitions = jsonencode([{ name = "api", image = var.api_image, essential = true, portMappings = [{ containerPort = 3000, protocol = "tcp" }], environment = [{ name = "PORT", value = "3000" }, { name = "COVERAGE_ALERT_THRESHOLD", value = tostring(var.alert_threshold) }], secrets = concat([{ name = "REDIS_URL", valueFrom = aws_secretsmanager_secret.redis_url.arn }], var.power_automate_webhook_url != "" ? [{ name = "POWER_AUTOMATE_WEBHOOK_URL", valueFrom = aws_secretsmanager_secret_version.power_automate[0].arn }] : []), logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.api.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "api" } }, healthCheck = { command = ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""], interval = 30, timeout = 5, retries = 3, startPeriod = 30 } }]) }
+  container_definitions = jsonencode([{ name = "api", image = var.api_image, essential = true, portMappings = [{ containerPort = 3000, protocol = "tcp" }], environment = [{ name = "PORT", value = "3000" }], secrets = [{ name = "REDIS_URL", valueFrom = aws_secretsmanager_secret.redis_url.arn }], logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.api.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "api" } }, healthCheck = { command = ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""], interval = 30, timeout = 5, retries = 3, startPeriod = 30 } }]) }
 resource "aws_ecs_service" "api" { name = "${local.name}-api"
   cluster = aws_ecs_cluster.main.id
   task_definition = aws_ecs_task_definition.api.arn
@@ -205,9 +205,3 @@ resource "aws_s3_bucket_policy" "web" { bucket = aws_s3_bucket.web.id
   policy = data.aws_iam_policy_document.web_bucket.json }
 resource "aws_prometheus_workspace" "main" { alias = "${local.name}-metrics"
   tags = local.common_tags }
-resource "aws_secretsmanager_secret" "power_automate" { count = var.power_automate_webhook_url != "" ? 1 : 0
-  name = "${local.name}/power-automate-webhook"
-  tags = local.common_tags }
-resource "aws_secretsmanager_secret_version" "power_automate" { count = var.power_automate_webhook_url != "" ? 1 : 0
-  secret_id = aws_secretsmanager_secret.power_automate[0].id
-  secret_string = var.power_automate_webhook_url }

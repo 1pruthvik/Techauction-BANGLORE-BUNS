@@ -19,7 +19,6 @@ describe('WifiController (integration)', () => {
 
   beforeAll(async () => {
     process.env.DISABLE_RATE_LIMIT = 'true';
-    process.env.ALERT_COOLDOWN_MS = '60000';
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -90,34 +89,5 @@ describe('WifiController (integration)', () => {
 
     const missingRes = await fetch(`${baseUrl}/api/projects/00000000-0000-0000-0000-000000000000`);
     expect(missingRes.status).toBe(404);
-  });
-
-  it('POST /api/alerts/coverage deduplicates repeated alerts within cooldown', async () => {
-    const first = await fetch(`${baseUrl}/api/alerts/coverage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        layoutId: 'cooldown-test',
-        coverage: 40,
-        rooms: [{ id: 'bed', name: 'Bedroom', dbm: -74 }],
-      }),
-    });
-    expect(first.status).toBe(202);
-    const firstBody = await first.json();
-    expect(firstBody.triggered).toBe(true);
-
-    const second = await fetch(`${baseUrl}/api/alerts/coverage`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        layoutId: 'cooldown-test',
-        coverage: 40,
-        rooms: [{ id: 'bed', name: 'Bedroom', dbm: -74 }],
-      }),
-    });
-    expect(second.status).toBe(202);
-    const secondBody = await second.json();
-    expect(secondBody.triggered).toBe(false);
-    expect(secondBody.deduplicated).toBe(true);
   });
 });

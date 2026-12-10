@@ -20,7 +20,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   private house = new THREE.Group(); private signalLayer = new THREE.Group(); private markers = new THREE.Group(); private routerObject!: THREE.Group;
   private raycaster = new THREE.Raycaster(); private pointer = new THREE.Vector2(); private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private draggingRouter = false; private resizeObserver?: ResizeObserver; private animationId = 0;
-  private simTimer?: ReturnType<typeof setTimeout>; private lastAlertKey = '';
+  private simTimer?: ReturnType<typeof setTimeout>;
   private api = '/api';
   constructor(private http: HttpClient) {}
   ngAfterViewInit(): void {
@@ -164,7 +164,6 @@ export class AppComponent implements AfterViewInit, OnDestroy {
       this.http.post<any>(`${this.api}/simulate`, model).subscribe({ next: result => {
         if (Array.isArray(result.rooms)) this.roomScores = this.roomScores.map(local => { const server = result.rooms.find((r: any) => r.id === local.room.id); return server ? { ...local, dbm: server.dbm, label: server.verdict, color: this.signalColor(server.dbm) } : local; });
         if (Number.isFinite(result.coverage)) this.coverage = result.coverage; if (Number.isFinite(result.averageDbm)) this.avgSignal = result.averageDbm; this.weakCount = this.roomScores.filter(item => item.dbm < -67).length; this.apiState = 'Live';
-        const alertKey = this.layout.id; if ((result.coverage < 60 || this.weakCount > 0) && alertKey !== this.lastAlertKey) { this.lastAlertKey = alertKey; this.http.post(`${this.api}/alerts/coverage`, { layoutId: this.layout.id, coverage: result.coverage, rooms: result.rooms }).subscribe(); }
       }, error: () => this.apiState = 'Local mode' });
     }, 300);
   }

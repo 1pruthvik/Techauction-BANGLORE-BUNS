@@ -40,19 +40,6 @@ export interface SaveProjectDto {
   name?: string;
 }
 
-export interface CoverageAlertRoomDto {
-  id?: string;
-  name?: string;
-  floor?: number;
-  dbm: number;
-}
-
-export interface CoverageAlertDto {
-  layoutId: string;
-  coverage: number;
-  rooms: CoverageAlertRoomDto[];
-}
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -184,29 +171,4 @@ export function parseSaveProject(body: unknown): SaveProjectDto {
     dto.recommendation = body.recommendation;
   }
   return dto;
-}
-
-export function parseCoverageAlert(body: unknown): CoverageAlertDto {
-  if (!isPlainObject(body)) {
-    throw new BadRequestException('Request body must be a JSON object');
-  }
-  const roomsRaw = body.rooms ?? [];
-  if (!Array.isArray(roomsRaw) || roomsRaw.length > 50) {
-    throw new BadRequestException('rooms must be an array with at most 50 entries');
-  }
-  return {
-    layoutId: requireString(body.layoutId, 'layoutId', 64),
-    coverage: requireFiniteNumber(body.coverage, 'coverage', 0, 100),
-    rooms: roomsRaw.map((room, index) => {
-      if (!isPlainObject(room)) {
-        throw new BadRequestException(`rooms[${index}] must be an object`);
-      }
-      return {
-        id: typeof room.id === 'string' ? room.id.slice(0, 64) : undefined,
-        name: typeof room.name === 'string' ? room.name.slice(0, 80) : undefined,
-        floor: room.floor !== undefined ? requireFloor(room.floor, `rooms[${index}].floor`) : undefined,
-        dbm: requireFiniteNumber(room.dbm, `rooms[${index}].dbm`, -120, 0),
-      };
-    }),
-  };
 }
