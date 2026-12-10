@@ -87,12 +87,19 @@ function loadLocal(): Project | null {
 }
 
 function normalizeProject(project: Project): Project {
+  const calibration = { ...DEFAULT_SETTINGS.calibration, ...project.settings?.calibration };
+  // The bundled duplex was seeded with the old free-space fade rate. Bring it
+  // up to the shipped indoor default without touching plans people drew.
+  const isDemo = project.floors?.some((f) => f.id === 'floor-ground') && project.floors?.some((f) => f.id === 'floor-upper');
+  if (isDemo && calibration.pathLossExponent === 2) {
+    calibration.pathLossExponent = DEFAULT_SETTINGS.calibration.pathLossExponent;
+  }
   return {
     ...project,
     settings: {
       ...DEFAULT_SETTINGS,
       ...project.settings,
-      calibration: { ...DEFAULT_SETTINGS.calibration, ...project.settings?.calibration },
+      calibration,
       steering: { ...DEFAULT_SETTINGS.steering, ...project.settings?.steering },
     },
     floors: project.floors.map((f) => ({
