@@ -28,10 +28,10 @@
 - Three sample layouts: **1 BHK**, **2 BHK**, and a **two-floor duplex**.
 - A furnished, interactive 3D home rendered with Three.js. Orbit/pan/zoom the view and drag the router to another position.
 - Replaced the box-only furniture with locally bundled, textured 1K glTF furniture models: sofa, armchair, coffee/dining tables, bed, desks and chairs. They use PBR textures and warm cutaway-home lighting; model loading falls back to shaped proxy furniture if an asset cannot load.
-- Warm architectural art direction: oak plank floors, limestone/ivory walls, soft pendant lighting, restrained moss/clay accents and stronger 3D shadows.
-- A stepped, colour-coded signal layer updates as the router or selected band changes. Duplex mode has floor switching and includes estimated floor-to-floor loss.
-- Select **2.4 GHz**, **5 GHz** or **6 GHz**.
-- Default activity markers for video calls, study/work and TV, plus controls to add a spot by clicking the floor or remove a spot.
+- Dark architectural studio theme with charcoal/plum-green surfaces, warm accent lighting, dark oak floors and legible signal colours.
+- A stepped, colour-coded signal layer updates as router position, transmit-power setting, activity priority or band changes. Duplex mode has dynamic floor controls and estimated floor-to-floor loss.
+- Select **2.4 GHz**, **5 GHz** or **6 GHz**; adjust router X/Z position and modeled transmit power (**12–24 dBm**) with controls synchronized to dragging the router in the 3D scene.
+- Default activity markers for video calls, work, and streaming; add gaming, smart-home, or other activity spots by selecting a type and placing it on the floor. Adjust each spot’s priority (1–5), move the router, and remove spots. These settings are sent to the recommendation API.
 - A room-by-room estimated RSSI/verdict panel, estimated coverage percentage and average signal at marked spots.
 - **Find best spot** asks the Nest API to search for a better router position. The UI has a local search fallback if the API is unavailable.
 - Responsive layouts for desktop and smaller screens.
@@ -68,23 +68,23 @@ Node.js, TypeScript, HTML/CSS and the packages required by Angular/Nest/Three.js
 
 ## How the simulation works
 
-The current model is deliberately simple and explainable. For a position, it starts with a reference signal, applies a distance loss based on `20 × log10(distance)`, then applies an approximate band offset and simple losses for room boundaries and floor separation. The distance is three-dimensional in the sense that floor separation contributes to the distance estimate. Approximate wall penalties differ by room kind; a floor change has an additional loss. The backend and browser use the same general assumptions so the visualization and API results remain aligned.
+The current model is deliberately simple and explainable. For a position, it starts with a reference signal, applies a distance loss based on `20 × log10(distance)`, then applies an approximate band offset, modeled transmit-power adjustment relative to 20 dBm, and simple losses for room boundaries and floor separation. The distance is three-dimensional in the sense that floor separation contributes to the distance estimate. Approximate wall penalties differ by room kind; a floor change has an additional loss. Activity priorities (1–5) weight the recommendation objective. The backend and browser use the same general assumptions so the visualization and API results remain aligned.
 
 The visual colours are discrete bands, not a continuous RF field. Room verdict thresholds and the coverage score are estimates, with coverage counting rooms estimated at or above roughly **−67 dBm**. The Nest recommendation endpoint samples valid room positions on a grid and scores the result with greater weight on marked activities, alongside room coverage. It is a planning heuristic, not a guaranteed mathematical optimum for a real building.
 
-The geometry uses room outlines as boundaries. There is **not** yet an independently editable wall editor with measured thickness/materials, diffraction/reflection solver, antenna pattern, channel interference, furniture attenuation calibration or measured RSSI calibration. See [Known limitations and work remaining](#known-limitations-and-work-remaining).
+The geometry uses room outlines as boundaries. There is **not** yet an independently editable wall editor with measured thickness/materials, diffraction/reflection solver, antenna pattern, channel interference, furniture attenuation calibration or measured RSSI calibration. Router position, band and transmit power are simulator inputs only; the app does **not** pair with, read from, or configure a physical router. Real hardware sync would require vendor-specific APIs or a measurement integration. See [Known limitations and work remaining](#known-limitations-and-work-remaining).
 
 ## Visual style and 3D model assets
 
-The scene is a warm, architectural cutaway: pale plaster/stone walls with oak-plank floors, soft pendant pools of light, physically based materials, soft shadows, a muted moss/clay interface palette and restrained signal colours. The house geometry and router remain Three.js scene objects so users can still see the plan and signal. The furniture is no longer only generic cubes: the scene uses selected 1K glTF furniture models with base-colour, normal and roughness/metallic textures, loaded locally through Three.js `GLTFLoader`. A shaped local proxy is shown if a model fails to load. The placement positions/scales are presentation defaults, not measured dimensions.
+The scene is a dark architectural cutaway: charcoal walls and background, dark oak-plank floors, warm local light pools, physically based materials, soft shadows, and muted green/clay interface accents with high-contrast signal colours. The house geometry and router remain Three.js scene objects so users can see the plan and signal. The furniture is no longer only generic cubes: the scene uses selected 1K glTF models with PBR textures, loaded locally through Three.js `GLTFLoader`. A shaped local proxy is shown if a model fails to load. The placement positions/scales are presentation defaults, not measured dimensions.
 
 Models are selected from the CC0 **Poly Haven furniture collection**. Runtime files are bundled from the [GitHub distribution mirror](https://github.com/zuujis-cc0/polyhaven-models-furniture), whose README links to the original model pages on the [Poly Haven website](https://polyhaven.com/models). The project includes sofa, armchair, bed, coffee/dining tables, desk and chair models and the CC0 1.0 license. Full source/artist/model credits are recorded in [`apps/web/public/assets/models/polyhaven/ATTRIBUTION.md`](apps/web/public/assets/models/polyhaven/ATTRIBUTION.md). Assets are served from this app; they are not fetched from a third-party host at runtime. These are textured digital models, not photogrammetry scans or real-home measurements, and they do not affect the radio model.
 
 ## Architecture and data flow
 
 1. Angular loads a sample layout and Three.js builds the 3D scene.
-2. As the router, activities or band change, Angular immediately redraws the local estimate and debounces a `POST /api/simulate` call to Nest.
-3. When the user clicks **Find best spot**, Angular sends the layout, router, activity points and band to `POST /api/recommend`.
+2. As the router position/power, activities/priorities or band change, Angular immediately redraws the local estimate and debounces a `POST /api/simulate` call to Nest.
+3. When the user clicks **Find best spot**, Angular sends the layout, router settings, activity points/priorities and band to `POST /api/recommend`.
 4. Nest searches candidate positions and returns a placement plus before/after coverage estimates. The browser moves the router to the recommendation and refreshes the 3D signal view.
 5. The browser sends the recommended scenario to `POST /api/projects`; Nest gives it an ID and caches it for 24 hours. `GET /api/projects/:id` exists, but a user-facing scenario reload/share flow is not yet wired into the UI.
 6. Nest caches repeated simulations/recommendations in Redis when available; otherwise it uses a local in-memory cache.
@@ -210,6 +210,14 @@ Nest exports request count by method/route/status, simulation and recommendation
 6. Test with a sample `POST /api/alerts/coverage` payload and confirm the flow run and Teams message.
 
 In a real deployment, add authentication/rate limiting around public alert endpoints and consider notification cooldowns/deduplication.
+
+## Vercel deployment
+
+The repository can deploy as one Vercel project: Angular is built as the static site under `apps/web/dist/wifi-home/browser`, and [`api/[...path].ts`](api/[...path].ts) hosts Nest.js through an Express adapter for `/api/*`. The handler bootstraps Nest once per warm function instance. The API function and Angular client are built from the same repository and use same-origin `/api` requests.
+
+Vercel project settings: repository root directory, **Angular** framework, `npm ci` install command, `npm run build` build command, and `apps/web/dist/wifi-home/browser` output directory. `vercel.json` declares those build settings and the serverless function duration. Deploy the desired Git branch to create a Preview deployment; production should normally come from `main` after the changes are merged.
+
+Set `REDIS_URL` in Vercel project environment variables if scenario/cache state must be shared across serverless instances. Without it, the in-memory cache is best-effort and may reset between cold starts. `POWER_AUTOMATE_WEBHOOK_URL` remains optional. No database or secret values are included in source.
 
 ## AWS and Terraform
 
