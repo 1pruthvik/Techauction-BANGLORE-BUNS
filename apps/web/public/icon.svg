@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1922"/>
+      <stop offset="1" stop-color="#070b11"/>
+    </linearGradient>
+    <linearGradient id="arc" x1="96" y1="200" x2="416" y2="380" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2ff0a8"/>
+      <stop offset="1" stop-color="#6aa9ff"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.42">
+      <stop offset="0" stop-color="#2ff0a8" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#2ff0a8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect x="1.5" y="1.5" width="509" height="509" rx="114" fill="none" stroke="#2ff0a8" stroke-opacity="0.22" stroke-width="3"/>
+  <circle cx="256" cy="340" r="190" fill="url(#glow)"/>
+  <g fill="none" stroke="url(#arc)" stroke-linecap="round">
+    <path d="M126 330c0-72 58-130 130-130s130 58 130 130" stroke-width="30" stroke-opacity="0.95"/>
+    <path d="M172 330c0-46 38-84 84-84s84 38 84 84" stroke-width="26" stroke-opacity="0.55"/>
+  </g>
+  <circle cx="256" cy="330" r="30" fill="url(#arc)"/>
+</svg>

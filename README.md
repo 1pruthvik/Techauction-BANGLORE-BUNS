@@ -196,7 +196,7 @@ the API. Three retries with backoff, an 8 s timeout, and counters that Prometheu
 npm run build -w @signalforge/engine   # engine
 npm test  -w @signalforge/engine       # 13 physics/model tests
 npm run build -w @signalforge/api
-npm test  -w @signalforge/api          # 11 API integration tests
+npm test  -w @signalforge/api          # 12 API integration tests
 npm run build -w @signalforge/web
 npm run typecheck                      # engine + API + studio
 ```

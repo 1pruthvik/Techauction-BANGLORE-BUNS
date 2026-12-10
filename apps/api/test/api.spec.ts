@@ -150,10 +150,32 @@ describe('SignalForge API', () => {
     const shared = await request(http).get(`/api/share/${share.body.token}`).expect(200);
     expect(shared.body.project.id).toBe(project.id);
 
+    const updated = await request(http)
+      .put(`/api/projects/${project.id}`)
+      .send({ workspace, project: { ...project, name: 'Test villa (renamed)' } })
+      .expect(200);
+    expect(updated.body.name).toBe('Test villa (renamed)');
+
     await request(http).delete(`/api/projects/${project.id}?workspace=${workspace}`).expect(200);
     const after = await request(http).get(`/api/projects?workspace=${workspace}`).expect(200);
     expect(after.body.some((p: any) => p.id === project.id)).toBe(false);
   }, 20_000);
+
+  it('runs an audit through the audits controller and sweeps the workspace', async () => {
+    const project = { ...sample, id: `sweep-${Date.now()}`, name: 'Sweep plan' };
+    await request(http).post('/api/projects').send({ workspace, project }).expect(201);
+
+    const run = await request(http)
+      .post('/api/audits/run')
+      .send({ workspace, project, goalPct: 95, notify: false })
+      .expect(201);
+    expect(run.body.audit?.score ?? run.body.score).toBeTypeOf('number');
+
+    const sweep = await request(http).post('/api/audits/sweep').send({ workspace, notify: false }).expect(201);
+    expect(sweep.body.total).toBeGreaterThan(0);
+
+    await request(http).delete(`/api/projects/${project.id}?workspace=${workspace}`).expect(200);
+  }, 30_000);
 
   it('reports alert configuration and skips delivery when unconfigured', async () => {
     const config = await request(http).get('/api/alerts/config').expect(200);

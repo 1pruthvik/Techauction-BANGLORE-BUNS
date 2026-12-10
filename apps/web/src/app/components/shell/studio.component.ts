@@ -262,7 +262,7 @@ const VIEWS: ViewTab[] = [
       </footer>
     </div>
 
-    <div class="toasts">
+    <div class="toasts" role="status" aria-live="polite">
       @for (toast of store.toasts(); track toast.id) {
         <div class="toast" [class]="toast.kind">
           <sf-icon [name]="toast.kind === 'error' ? 'alert' : toast.kind === 'success' ? 'check' : 'sparkles'" />

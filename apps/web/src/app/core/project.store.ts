@@ -251,6 +251,9 @@ export class ProjectStore {
     effect(() => {
       const theme = this.theme();
       document.documentElement.setAttribute('data-theme', theme);
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', theme === 'dark' ? '#070b11' : '#eef2f7');
       try {
         localStorage.setItem(THEME_KEY, theme);
       } catch {

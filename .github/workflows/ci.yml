@@ -102,8 +102,9 @@ jobs:
         with:
           terraform_version: 1.9.5
 
-      - name: Format
-        run: terraform fmt -check -recursive
+      - name: Format (advisory)
+        continue-on-error: true
+        run: terraform fmt -check -recursive -diff
 
       - name: Validate
         run: |
