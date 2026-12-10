@@ -1,6 +1,6 @@
 <div class="app-shell">
   <header class="topbar">
-    <a class="brand" href="#" aria-label="WiFi Yahan Nahi Aata home"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-word">ghar<span>net</span></span></a>
+    <a class="brand" href="#" aria-label="GharNet Wi-Fi home"><span class="brand-mark"><i></i><i></i><i></i></span><span class="brand-copy"><strong>GharNet</strong><small>WI-FI YAHAN NAHI AATA</small></span></a>
     <div class="top-context"><span class="eyebrow">YOUR HOME, FULL BARS</span><span class="context-title">Find your signal sweet spot</span></div>
     <div class="top-actions"><span class="live-status"><i></i>{{ apiState === 'Live' ? 'Simulation live' : 'Offline-ready' }}</span><button class="icon-button" aria-label="Help" (click)="setToast('Drag the router, orbit the home, or add a spot to check')">?</button><div class="avatar">A</div></div>
   </header>
@@ -42,7 +42,7 @@
 
       <div class="canvas-wrap">
         <div #viewport class="three-viewport" [class.place-mode]="addSpotMode"></div>
-        <div class="canvas-top-left"><span class="scene-tag"><i></i> LIVE SIMULATION</span><span class="scene-hint">Drag router to move · Drag empty space to orbit</span></div>
+        <div class="canvas-top-left"><span class="scene-tag"><i></i> LIVE SIMULATION</span><span class="scene-tag asset-tag">PBR FURNITURE · CC0</span><span class="scene-hint">Drag router to move · Drag empty space to orbit</span></div>
         <div class="signal-legend"><span class="legend-title">SIGNAL STRENGTH</span><div class="legend-scale"><i class="excellent"></i><i class="good"></i><i class="fair"></i><i class="weak"></i></div><div class="legend-values"><span>Excellent</span><span>Weak</span></div><div class="dbm-scale">−45 dBm <span>→</span> −80 dBm</div></div>
         <div class="router-caption"><span class="router-dot"></span> YOUR ROUTER <b>{{ router.x | number:'1.1-1' }}, {{ router.z | number:'1.1-1' }}</b></div>
         <div class="floor-switcher" *ngIf="layout.floors > 1"><button *ngFor="let floor of [0,1]" [class.active]="currentFloor===floor" (click)="setFloor(floor)">{{ floor === 0 ? 'Ground' : 'First' }}</button></div>
