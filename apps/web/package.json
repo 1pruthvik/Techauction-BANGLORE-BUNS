@@ -1,0 +1,32 @@
+{
+  "name": "@signalforge/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SignalForge SPA — Angular + Three.js Wi-Fi coverage studio",
+  "scripts": {
+    "start": "ng serve --host 0.0.0.0 --port 4200",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit"
+  },
+  "dependencies": {
+    "@angular/common": "^20.3.0",
+    "@angular/compiler": "^20.3.0",
+    "@angular/core": "^20.3.0",
+    "@angular/forms": "^20.3.0",
+    "@angular/platform-browser": "^20.3.0",
+    "@angular/router": "^20.3.0",
+    "@signalforge/engine": "1.0.0",
+    "rxjs": "^7.8.1",
+    "three": "^0.180.0",
+    "tslib": "^2.8.1",
+    "zone.js": "~0.15.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^20.3.0",
+    "@angular/cli": "^20.3.0",
+    "@angular/compiler-cli": "^20.3.0",
+    "@types/three": "^0.180.0",
+    "typescript": "5.8.3"
+  }
+}

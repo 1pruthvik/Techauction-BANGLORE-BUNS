@@ -1,0 +1,40 @@
+{
+  "type": "message",
+  "text": "⚠️ Coverage audit needs attention — Study drops below target on 5 GHz",
+  "attachments": [
+    {
+      "contentType": "application/vnd.microsoft.card.adaptive",
+      "contentUrl": null,
+      "content": {
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "type": "AdaptiveCard",
+        "version": "1.4",
+        "body": [
+          { "type": "TextBlock", "size": "Large", "weight": "Bolder", "text": "⚠️ Coverage audit needs attention", "wrap": true },
+          { "type": "TextBlock", "text": "Ground floor is 88% at -67 dBm (goal 95%)", "wrap": true, "spacing": "Small" },
+          {
+            "type": "FactSet",
+            "facts": [
+              { "title": "Plan", "value": "Duplex · Koramangala" },
+              { "title": "Score", "value": "88% (goal 95%)" },
+              { "title": "Ground floor", "value": "88% · 2 AP" },
+              { "title": "Action", "value": "Open SignalForge → Optimize → Add one AP" }
+            ]
+          },
+          { "type": "TextBlock", "text": "Sent by SignalForge · NestJS + AWS + Power Automate", "isSubtle": true, "size": "Small", "wrap": true }
+        ],
+        "actions": [{ "type": "Action.OpenUrl", "title": "Open SignalForge", "url": "https://signalforge.example.com" }]
+      }
+    }
+  ],
+  "signalforge": {
+    "event": "audit.failed",
+    "title": "⚠️ Coverage audit needs attention",
+    "message": "Ground floor is 88% at -67 dBm (goal 95%)",
+    "facts": [
+      { "title": "Plan", "value": "Duplex · Koramangala" },
+      { "title": "Score", "value": "88% (goal 95%)" }
+    ],
+    "sentAt": "2026-01-18T09:41:02.118Z"
+  }
+}

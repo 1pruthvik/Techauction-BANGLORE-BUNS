@@ -1,0 +1,108 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'arena/**']
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  verify:
+    name: Engine · API · Web
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install workspace
+        run: npm ci
+
+      - name: Build shared engine
+        run: npm run build -w @signalforge/engine
+
+      - name: Engine unit tests
+        run: npm test -w @signalforge/engine
+
+      - name: Build API
+        run: npm run build -w @signalforge/api
+
+      - name: Build studio
+        run: npm run build -w @signalforge/web
+
+      - name: Upload studio bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: signalforge-web
+          path: apps/web/dist/browser
+          retention-days: 7
+
+      - name: Upload API dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: signalforge-api
+          path: apps/api/dist
+          retention-days: 7
+
+  docker:
+    name: Container images
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+          tags: signalforge/api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          tags: signalforge/web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  terraform:
+    name: Infrastructure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.5
+
+      - name: Format
+        run: terraform fmt -check -recursive
+
+      - name: Validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate

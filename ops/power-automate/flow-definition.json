@@ -1,0 +1,100 @@
+{
+  "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "$connections": {
+      "defaultValue": {},
+      "type": "Object"
+    },
+    "$authentication": {
+      "defaultValue": {},
+      "type": "SecureObject"
+    }
+  },
+  "triggers": {
+    "When_a_coverage_alert_is_received": {
+      "type": "Request",
+      "kind": "Http",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "type": { "type": "string" },
+            "text": { "type": "string" },
+            "attachments": { "type": "array" },
+            "signalforge": {
+              "type": "object",
+              "properties": {
+                "event": { "type": "string" },
+                "title": { "type": "string" },
+                "message": { "type": "string" },
+                "facts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": { "type": "string" },
+                      "value": { "type": "string" }
+                    }
+                  }
+                },
+                "sentAt": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": {
+    "Compose_heads_up": {
+      "type": "Compose",
+      "runAfter": {},
+      "inputs": {
+        "event": "@{triggerBody()?['signalforge']?['event']}",
+        "title": "@{triggerBody()?['signalforge']?['title']}",
+        "message": "@{triggerBody()?['signalforge']?['message']}",
+        "sentAt": "@{triggerBody()?['signalforge']?['sentAt']}"
+      }
+    },
+    "Post_card_to_channel": {
+      "type": "ApiConnection",
+      "runAfter": {
+        "Compose_heads_up": ["Succeeded"]
+      },
+      "inputs": {
+        "host": {
+          "connection": {
+            "name": "@parameters('$connections')['teams']['connectionId']"
+          }
+        },
+        "method": "post",
+        "path": "/beta/teams/conversation/message/poster/Flow bot",
+        "queries": {
+          "location": "Channel",
+          "channelId": "19:REPLACE_WITH_CHANNEL_ID@thread.tacv2",
+          "groupId": "REPLACE_WITH_TEAM_ID"
+        },
+        "body": "@{triggerBody()}"
+      }
+    },
+    "Response_to_SignalForge": {
+      "type": "Response",
+      "kind": "Http",
+      "runAfter": {
+        "Post_card_to_channel": ["Succeeded"]
+      },
+      "inputs": {
+        "statusCode": 202,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": {
+          "accepted": true,
+          "event": "@{triggerBody()?['signalforge']?['event']}"
+        }
+      }
+    }
+  },
+  "outputs": {}
+}

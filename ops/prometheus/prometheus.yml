@@ -1,0 +1,31 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    stack: signalforge
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+scrape_configs:
+  - job_name: signalforge-api
+    metrics_path: /api/metrics
+    static_configs:
+      - targets: ['api:3000']
+        labels:
+          service: coverage-api
+          environment: local
+
+  # In production replace the static target with the ALB DNS name:
+  #   - targets: ['signalforge-prod-alb-123456.eu-west-1.elb.amazonaws.com']
+  # and keep metrics_path: /api/metrics. If you run on ECS, use ec2_sd_configs
+  # or the CloudWatch agent sidecar instead.
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

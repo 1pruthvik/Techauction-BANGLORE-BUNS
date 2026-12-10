@@ -1,0 +1,107 @@
+groups:
+  - name: signalforge-api
+    interval: 30s
+    rules:
+      - alert: SignalForgeApiDown
+        expr: up{job="signalforge-api"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Coverage API is unreachable
+          description: Prometheus has failed to scrape {{ $labels.instance }} for 2 minutes.
+
+      - alert: HighHttpErrorRate
+        expr: |
+          sum(rate(signalforge_http_requests_total{status=~"5.."}[5m]))
+            /
+          clamp_min(sum(rate(signalforge_http_requests_total[5m])), 0.001)
+            > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: More than 2% of API requests are failing
+          description: Current 5xx ratio is {{ $value | humanizePercentage }}.
+
+      - alert: ApiLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(signalforge_http_request_duration_seconds_bucket[5m]))
+          ) > 1.2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: p95 API latency above 1.2 s
+          description: The API is slower than the alerting objective ({{ $value }} s).
+
+      - alert: CoverageComputeSlow
+        expr: |
+          sum(rate(signalforge_coverage_duration_seconds_sum[5m]))
+            /
+          clamp_min(sum(rate(signalforge_coverage_duration_seconds_count[5m])), 0.001)
+            > 4
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Field solves average more than 4 s
+          description: Check grid size, task CPU and Redis reachability.
+
+      - alert: CoverageCacheHitRateLow
+        expr: |
+          sum(rate(signalforge_cache_hits_total[15m]))
+            /
+          clamp_min(sum(rate(signalforge_cache_hits_total[15m])) + sum(rate(signalforge_cache_misses_total[15m])), 0.001)
+            < 0.35
+        for: 20m
+        labels:
+          severity: info
+        annotations:
+          summary: Coverage raster cache hit rate below 35%
+          description: Either plans are changing constantly or the cache key is too specific.
+
+      - alert: RedisUnavailable
+        expr: signalforge_redis_up == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: Redis is unavailable — API fell back to in-memory storage
+          description: Plans are no longer shared between tasks and cache hit rate will collapse.
+
+      - alert: PowerAutomateDeliveryFailures
+        expr: increase(signalforge_power_automate_notifications_total{result="failed"}[15m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Power Automate alerts are failing
+          description: Check the flow URL, Teams channel permissions and the SSM parameter.
+
+      - alert: OptimizerBacklog
+        expr: |
+          sum(rate(signalforge_optimizer_duration_seconds_count[10m])) > 0
+            and
+          sum(rate(signalforge_optimizer_duration_seconds_sum[10m]))
+            / clamp_min(sum(rate(signalforge_optimizer_duration_seconds_count[10m])), 0.001)
+            > 8
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: Optimizer runs are taking longer than 8 s
+          description: Large floors or many locked APs slow the candidate search.
+
+  - name: signalforge-audits
+    rules:
+      - alert: AuditFailuresSpike
+        expr: increase(signalforge_audits_total{result="failed"}[1h]) > 3
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: Several plan audits failed in the last hour
+          description: Engineers are shipping layouts that miss the coverage target.

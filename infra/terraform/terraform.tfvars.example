@@ -1,0 +1,21 @@
+project     = "signalforge"
+environment = "prod"
+aws_region  = "eu-west-1"
+
+# Leave empty to serve everything from CloudFront + the ALB DNS name.
+domain_name         = ""
+acm_certificate_arn = ""
+
+container_image = "123456789012.dkr.ecr.eu-west-1.amazonaws.com/signalforge-prod-api:latest"
+
+task_cpu      = 512
+task_memory   = 1024
+desired_count = 2
+
+redis_node_type = "cache.t4g.small"
+redis_auth_token = "change-me-openssl-rand-base64-32"
+
+alert_email = "platform@example.com"
+
+# Create a flow from the "When an HTTP request is received" trigger and paste its URL.
+power_automate_webhook_url = ""

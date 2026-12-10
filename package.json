@@ -1,0 +1,28 @@
+{
+  "name": "signalforge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SignalForge — local-first 3D Wi-Fi coverage studio (Angular + Three.js + NestJS + Redis + AWS + Terraform + Power Automate + Prometheus)",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm run build -w @signalforge/engine && npm run build -w @signalforge/api && npm run build -w @signalforge/web",
+    "dev": "concurrently -n api,web -c cyan,green \"npm run start:dev -w @signalforge/api\" \"npm run start -w @signalforge/web\"",
+    "dev:web": "npm run start -w @signalforge/web",
+    "dev:api": "npm run start:dev -w @signalforge/api",
+    "test": "npm run test -w @signalforge/engine && npm run test -w @signalforge/api",
+    "typecheck": "npm run typecheck -w @signalforge/engine && npm run typecheck -w @signalforge/api && npm run typecheck -w @signalforge/web",
+    "format": "prettier --write \"**/*.{ts,html,css,json,md,yml,yaml}\" --ignore-path .prettierignore"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "prettier": "^3.4.2",
+    "typescript": "5.8.3"
+  }
+}

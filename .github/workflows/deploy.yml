@@ -1,0 +1,106 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, prod]
+        default: staging
+      region:
+        description: AWS region
+        default: eu-west-1
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ inputs.region }}
+  ENVIRONMENT: ${{ inputs.environment }}
+
+jobs:
+  api:
+    name: API → ECS Fargate
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        id: image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.ecr.outputs.registry }}/signalforge-${{ env.ENVIRONMENT }}-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Roll the service
+        run: |
+          aws ecs update-service \
+            --cluster "signalforge-${{ env.ENVIRONMENT }}" \
+            --service "signalforge-${{ env.ENVIRONMENT }}-api" \
+            --task-definition "signalforge-${{ env.ENVIRONMENT }}-api" \
+            --force-new-deployment \
+            --query 'service.deploymentConfiguration' \
+            --output json
+
+      - name: Wait for stability
+        run: |
+          aws ecs wait services-stable \
+            --cluster "signalforge-${{ env.ENVIRONMENT }}" \
+            --services "signalforge-${{ env.ENVIRONMENT }}-api"
+
+  web:
+    name: Studio → S3 + CloudFront
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build -w @signalforge/engine
+      - run: npm run build -w @signalforge/web
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Upload assets
+        run: |
+          aws s3 sync apps/web/dist/browser "s3://${{ secrets.WEB_BUCKET }}" \
+            --delete --cache-control "public,max-age=31536000,immutable" \
+            --exclude index.html --exclude "*.json"
+          aws s3 cp apps/web/dist/browser/index.html "s3://${{ secrets.WEB_BUCKET }}/index.html" \
+            --cache-control "no-cache"
+
+      - name: Invalidate
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/*"

@@ -1,0 +1,6 @@
+# terraform init -backend-config=backend.hcl
+bucket         = "signalforge-terraform-state"
+key            = "prod/terraform.tfstate"
+region         = "eu-west-1"
+dynamodb_table = "signalforge-terraform-locks"
+encrypt        = true

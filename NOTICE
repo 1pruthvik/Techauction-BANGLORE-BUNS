@@ -1,0 +1,26 @@
+SignalForge
+Copyright (c) 2026 Pruthvik R
+
+This project is an original implementation, but its feature set and interaction model were
+inspired by two MIT-licensed projects. Their authors deserve credit for proving what a
+browser-based Wi-Fi planner should feel like:
+
+  SignalPlan
+  https://github.com/NC4321/SignalPlan
+  MIT License, Copyright (c) NC4321
+  Inspired: scaled plan drawing with material walls, per-band heatmaps, overlap/roaming/SINR
+  views, channel planning with DFS, survey import and calibration, multi-floor plans,
+  optimizer modes (best spot / move all / add one / how many).
+
+  WiFi-Heatmap-Architect
+  https://github.com/Zizlik/WiFi-Heatmap-Architect
+  MIT License, Copyright (c) Zizlik
+  Inspired: plain-language coverage tiers, per-room coverage cards, baseline diffing,
+  measured-versus-predicted pins, best-spot optimization, guided calibration.
+
+No source code from either project is included in this repository. The propagation engine,
+the Angular/Three.js studio, the NestJS API and the Terraform infrastructure were written
+for this project.
+
+Third-party runtime dependencies retain their own licenses; see 3rdpartylicenses.txt in the
+web build output for the full list.
