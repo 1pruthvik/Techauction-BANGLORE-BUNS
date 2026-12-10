@@ -1,0 +1,27 @@
+groups:
+  - name: ghar-net-wifi
+    rules:
+      - alert: WifiApiDown
+        expr: up{job="ghar-net-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: WiFi home simulator API is unreachable
+          description: Prometheus has not scraped the Nest API successfully for one minute.
+      - alert: WifiRecommendationsSlow
+        expr: histogram_quantile(0.95, sum(rate(wifi_recommendation_duration_seconds_bucket[5m])) by (le)) > 0.75
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Router placement recommendations are slow
+          description: The 95th percentile router recommendation latency is above 750ms.
+      - alert: WifiRedisFallback
+        expr: wifi_redis_configured == 0
+        for: 2m
+        labels:
+          severity: info
+        annotations:
+          summary: WiFi API is not configured with Redis
+          description: The service is using the local in-memory fallback cache.

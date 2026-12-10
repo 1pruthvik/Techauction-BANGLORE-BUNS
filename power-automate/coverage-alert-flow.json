@@ -1,0 +1,33 @@
+{
+  "name": "GharNet — Wi-Fi coverage nudge",
+  "description": "Power Automate flow blueprint: accept the Nest API low-coverage webhook, filter healthy events, and send a Teams notification.",
+  "trigger": {
+    "type": "Request",
+    "kind": "Http",
+    "method": "POST",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "event": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "layoutId": { "type": "string" },
+        "coverage": { "type": "number" },
+        "threshold": { "type": "number" },
+        "lowRooms": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "dbm": { "type": "number" }, "floor": { "type": "number" } } } }
+      },
+      "required": ["event", "coverage", "threshold", "lowRooms"]
+    }
+  },
+  "steps": [
+    { "name": "Only_low_coverage", "type": "Condition", "expression": "@or(less(triggerBody()?['coverage'], triggerBody()?['threshold']), greater(length(triggerBody()?['lowRooms']), 0))" },
+    { "name": "Send_signal_nudge", "type": "MicrosoftTeams.PostMessage", "runAfter": "Only_low_coverage.true", "channel": "Select your household or support channel", "messageTemplate": "📶 GharNet found a weak-signal spot in your {{layoutId}} home. Coverage: {{coverage}}%. Check {{lowRooms}}. Try moving the router before buying an extender." }
+  ],
+  "setup": [
+    "In Power Automate, create an automated cloud flow with the When an HTTP request is received trigger.",
+    "Use the trigger schema above and save once to generate its private HTTPS POST URL.",
+    "Add a condition: coverage is less than threshold OR lowRooms has at least one item.",
+    "On the yes branch, post the message template to the desired Microsoft Teams household/support channel. Connect the Teams account in Power Automate.",
+    "Set POWER_AUTOMATE_WEBHOOK_URL in the API environment or AWS Secrets Manager. Never commit the generated URL: it is a bearer secret.",
+    "POST a sample payload to /api/alerts/coverage and verify the flow run history and Teams delivery."
+  ]
+}

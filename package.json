@@ -1,0 +1,14 @@
+{
+  "name": "wifi-yahan-nahi-aata",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": ["apps/web", "apps/api"],
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB -c cyan,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:web": "npm --workspace apps/web run start",
+    "dev:api": "npm --workspace apps/api run start:dev",
+    "build": "npm run build --workspace apps/api && npm run build --workspace apps/web",
+    "test": "npm run test --workspace apps/api"
+  },
+  "devDependencies": { "concurrently": "^9.1.2" }
+}
