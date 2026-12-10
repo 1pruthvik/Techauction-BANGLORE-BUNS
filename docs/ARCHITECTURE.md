@@ -39,8 +39,11 @@ replies.
 * **Undo/redo** — immutable project snapshots; drag operations push a single history entry.
 * **Autosave** — debounced to `localStorage`, then to the API when online. Share URLs (`?s=`) load
   read-only copies.
-* **No CSS framework** — a 700-line token-based design system with dark/light themes, fluid layout
-  and a mobile bottom sheet.
+* **No CSS framework** — a token-based design system with dark/light themes and four layouts:
+  rail + docked inspector on desktop, a drawer with a scrim on tablets, a bottom sheet with a
+  draggable handle on phones, and a left rail with a side drawer in phone landscape. Touch targets,
+  input font sizes (16 px to defeat iOS zoom), safe-area insets and reduced motion are all handled
+  in `styles.css`, so the components stay layout-agnostic.
 
 ## Request lifecycle (cloud coverage)
 

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { notifications } from '../common/metrics';
 import type { ProjectAudit } from '@signalforge/engine';
@@ -26,7 +26,7 @@ export interface AlertEvent {
 export class AlertsService {
   private readonly logger = new Logger(AlertsService.name);
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(@Inject(ConfigService) private readonly config: ConfigService) {}
 
   get configured(): boolean {
     return Boolean(this.config.get<string | null>('powerAutomateUrl')) && this.config.get<boolean>('powerAutomateEnabled') !== false;

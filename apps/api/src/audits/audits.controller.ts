@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuditsService } from './audits.service';
 import { ProjectsService } from '../projects/projects.service';
@@ -8,8 +8,8 @@ import { AuditDto } from '../dto';
 @Controller('audits')
 export class AuditsController {
   constructor(
-    private readonly audits: AuditsService,
-    private readonly projects: ProjectsService,
+    @Inject(AuditsService) private readonly audits: AuditsService,
+    @Inject(ProjectsService) private readonly projects: ProjectsService,
   ) {}
 
   @Post('run')

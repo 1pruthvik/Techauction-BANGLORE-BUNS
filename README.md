@@ -50,6 +50,23 @@ calibration pass that can bend fade rate and wall loss — but never beyond publ
 | **Ship** | Channel planner with DFS awareness, audits per floor, share links, PNG/JSON export, autosave, undo/redo, keyboard-first UI, guided tour. |
 | **Operate** | `/api/metrics`, Grafana dashboard, eight alert rules, Terraform for VPC/ECS/Redis/S3/CloudFront, Power Automate delivery to Teams. |
 
+## The interface
+
+A single shell adapts from a wall display to a 360 px phone without hiding a feature:
+
+| Width | Layout |
+| --- | --- |
+| ≥ 1121 px | Tool rail · map · docked inspector. Everything visible at once. |
+| 861–1120 px | The inspector becomes a drawer over the map with a scrim; the rail stays. |
+| ≤ 860 px | Map on top, a horizontally scrollable tool rail, then a bottom sheet. Drag or tap the handle to collapse it to the tab strip. |
+| Landscape phones | Rail returns to the left edge, the sheet becomes a side drawer. |
+
+The HUD strip (floors + views) scrolls sideways instead of wrapping over the map, the status bar
+cycles 2.4/5/6 GHz on touch, and every control is sized for a thumb (38–40 px targets, 16 px inputs so
+iOS never auto-zooms). Pinch-to-zoom keeps its focal point and also pans; `env(safe-area-inset-*)`
+keeps the chrome out of notches and home indicators. Dialogs dock to the bottom edge on small
+screens, toasts sit above the sheet, and `prefers-reduced-motion` disables every transition.
+
 ## Quick start
 
 ```bash
@@ -177,10 +194,11 @@ the API. Three retries with backoff, an 8 s timeout, and counters that Prometheu
 
 ```bash
 npm run build -w @signalforge/engine   # engine
-npm test  -w @signalforge/engine       # 13 model tests
+npm test  -w @signalforge/engine       # 13 physics/model tests
 npm run build -w @signalforge/api
+npm test  -w @signalforge/api          # 11 API integration tests
 npm run build -w @signalforge/web
-npm run typecheck
+npm run typecheck                      # engine + API + studio
 ```
 
 CI runs all of the above, builds both container images, and validates Terraform formatting and

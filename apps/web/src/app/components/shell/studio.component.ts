@@ -71,7 +71,7 @@ const VIEWS: ViewTab[] = [
 
         <span class="spacer"></span>
 
-        <div class="seg bands desktop-only" role="group" aria-label="Band">
+        <div class="seg bands band-seg desktop-only" role="group" aria-label="Band">
           @for (b of bandList; track b.band) {
             <button [class.active]="store.band() === b.band" (click)="store.setBand(b.band)" [title]="b.blurb">{{ b.label }}</button>
           }
@@ -79,28 +79,31 @@ const VIEWS: ViewTab[] = [
 
         <div class="top-actions">
           <button class="icon-btn" (click)="store.undo()" [disabled]="store.undoDepth() === 0" title="Undo (⌘Z)" aria-label="Undo"><sf-icon name="undo" /></button>
-          <button class="icon-btn" (click)="store.redo()" [disabled]="store.redoDepth() === 0" title="Redo (⇧⌘Z)" aria-label="Redo"><sf-icon name="redo" /></button>
+          <button class="icon-btn redo-btn" (click)="store.redo()" [disabled]="store.redoDepth() === 0" title="Redo (⇧⌘Z)" aria-label="Redo"><sf-icon name="redo" /></button>
           <div class="seg mode-seg" role="group" aria-label="View mode">
             <button [class.active]="store.mode() === '2d'" (click)="store.setMode('2d')" title="2D plan (2)">2D</button>
             <button [class.active]="store.mode() === '3d'" (click)="store.setMode('3d')" title="3D studio (3)">3D</button>
           </div>
-          <button class="icon-btn" (click)="store.toggleTheme()" [title]="store.theme() === 'dark' ? 'Light theme' : 'Dark theme'" aria-label="Toggle theme">
+          <button class="icon-btn theme-btn" (click)="store.toggleTheme()" [title]="store.theme() === 'dark' ? 'Light theme' : 'Dark theme'" aria-label="Toggle theme">
             <sf-icon [name]="store.theme() === 'dark' ? 'sun' : 'moon'" />
           </button>
-          <button class="icon-btn" (click)="store.helpOpen.set(true)" title="Help & shortcuts (?)" aria-label="Help"><sf-icon name="help" /></button>
+          <button class="icon-btn help-btn" (click)="store.helpOpen.set(true)" title="Help & shortcuts (?)" aria-label="Help"><sf-icon name="help" /></button>
           <button class="btn primary share-btn" (click)="store.share()" [disabled]="store.shareBusy()">
             <sf-icon name="share" /><span class="desktop-only">Share</span>
           </button>
-          <button class="icon-btn inspector-toggle" [class.active]="store.inspectorOpen()" (click)="store.inspectorOpen.set(!store.inspectorOpen())" aria-label="Toggle panel">
+          <button class="icon-btn inspector-toggle" [class.active]="store.inspectorOpen()" (click)="togglePanel()" title="Show or hide the panel" aria-label="Toggle panel" aria-controls="studio-inspector">
             <sf-icon name="menu" />
           </button>
         </div>
       </header>
 
       <div class="body">
+        <button class="drawer-scrim" [class.show]="store.inspectorOpen()" (click)="store.inspectorOpen.set(false)"
+          aria-label="Close the panel"></button>
+
         <nav class="rail" aria-label="Tools">
           @for (tool of tools; track tool.key) {
-            <button class="rail-btn" [class.active]="store.tool() === tool.key" (click)="store.setTool(tool.key)" [attr.aria-pressed]="store.tool() === tool.key">
+            <button class="rail-btn" [class.active]="store.tool() === tool.key" (click)="store.setTool(tool.key)" [attr.aria-pressed]="store.tool() === tool.key" [attr.aria-label]="tool.label + ' (' + tool.hint + ')'" [title]="tool.label + ' · ' + tool.hint">
               <sf-icon [name]="tool.icon" />
               <span class="rail-tip">{{ tool.label }}<kbd>{{ tool.hint }}</kbd></span>
             </button>
@@ -109,11 +112,11 @@ const VIEWS: ViewTab[] = [
             }
           }
           <span class="spacer"></span>
-          <button class="rail-btn" (click)="store.fitTick.update(inc)" title="Fit to floor (F)"><sf-icon name="maximize" /></button>
-          <button class="rail-btn" [class.active]="store.showGrid()" (click)="store.showGrid.set(!store.showGrid())" title="Grid (G)"><sf-icon name="grid" /></button>
+          <button class="rail-btn" (click)="store.fitTick.update(inc)" title="Fit to floor (F)" aria-label="Fit floor plan to the screen"><sf-icon name="maximize" /></button>
+          <button class="rail-btn grid-btn" [class.active]="store.showGrid()" (click)="store.showGrid.set(!store.showGrid())" title="Grid (G)" aria-label="Toggle the metre grid" [attr.aria-pressed]="store.showGrid()"><sf-icon name="grid" /></button>
         </nav>
 
-        <main class="stage">
+        <main class="stage" [class.mode-3d]="store.mode() === '3d'">
           @if (store.mode() === '2d') {
             <sf-floor-canvas />
           } @else {
@@ -213,8 +216,13 @@ const VIEWS: ViewTab[] = [
           </div>
         </main>
 
-        <aside class="inspector" [class.open]="store.inspectorOpen()" [class.collapsed]="store.sheetCollapsed()">
-          <div class="sheet-handle" (click)="store.sheetCollapsed.set(!store.sheetCollapsed())"><i></i></div>
+        <aside id="studio-inspector" class="inspector" [class.open]="store.inspectorOpen()" [class.collapsed]="store.sheetCollapsed()">
+          <button class="sheet-handle" (click)="toggleSheet()"
+            (pointerdown)="onSheetDown($event)" (pointermove)="onSheetMove($event)" (pointerup)="onSheetUp($event)"
+            [attr.aria-expanded]="!store.sheetCollapsed()" aria-label="Expand or collapse the panel">
+            <i></i>
+            <sf-icon name="chevronDown" [class.flip]="store.sheetCollapsed()" />
+          </button>
           <div class="inspector-tabs" role="tablist">
             @for (tab of tabs; track tab.key) {
               <button class="inspector-tab" [class.active]="store.panel() === tab.key" (click)="store.setPanel(tab.key)" role="tab" [attr.aria-selected]="store.panel() === tab.key">
@@ -236,7 +244,7 @@ const VIEWS: ViewTab[] = [
       </div>
 
       <footer class="statusbar">
-        <span class="mono"><sf-icon name="move" style="width:11px;height:11px;vertical-align:-1px" />
+        <span class="mono status-hover"><sf-icon name="move" style="width:11px;height:11px;vertical-align:-1px" />
           {{ hoverText() }}</span>
         <span class="sep"></span>
         <span><b>{{ store.totalArea() | number: '1.1-1' }}</b> m² total</span>
@@ -245,6 +253,9 @@ const VIEWS: ViewTab[] = [
         <span class="sep desktop-only"></span>
         <span class="desktop-only">{{ calibrationLabel() }}</span>
         <span class="spacer"></span>
+        <button class="mobile-only status-band" (click)="cycleBand()" [attr.aria-label]="'Switch band, currently ' + bandLabel()">
+          <sf-icon name="wifi" />{{ bandLabel() }} · {{ coveragePct() }}%
+        </button>
         <span class="desktop-only">{{ store.theme() === 'dark' ? 'Dark' : 'Light' }} · {{ store.view() }}</span>
         <span class="sep desktop-only"></span>
         <button class="link-btn" (click)="store.helpOpen.set(true)"><kbd>?</kbd> shortcuts</button>
@@ -263,7 +274,7 @@ const VIEWS: ViewTab[] = [
 
     @if (store.helpOpen()) {
       <div class="dialog-backdrop" (click)="store.helpOpen.set(false)">
-        <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-label="Help">
+        <div class="dialog" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Help">
           <div class="row between mb-8">
             <div>
               <h3>SignalForge</h3>
@@ -306,7 +317,7 @@ const VIEWS: ViewTab[] = [
 
     @if (store.shareOpen()) {
       <div class="dialog-backdrop" (click)="store.shareOpen.set(false)">
-        <div class="dialog" style="width:min(480px,100%)" (click)="$event.stopPropagation()" role="dialog" aria-label="Share">
+        <div class="dialog" style="width:min(480px,100%)" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" aria-label="Share">
           <div class="row between mb-8">
             <div><h3>Share this plan</h3><p class="small muted">A read-only link, stored in Redis for 30 days.</p></div>
             <button class="icon-btn" (click)="store.shareOpen.set(false)"><sf-icon name="x" /></button>
@@ -326,7 +337,7 @@ const VIEWS: ViewTab[] = [
 
     @if (tourStep() !== null) {
       <div class="tour-backdrop">
-        <div class="tour-card" role="dialog" aria-label="Guided tour">
+        <div class="tour-card" role="dialog" aria-modal="true" aria-label="Guided tour">
           <div class="row between">
             <span class="eyebrow">Guided tour · {{ tourStep()! + 1 }} / {{ tour.length }}</span>
             <button class="icon-btn sm" (click)="store.closeTour()" aria-label="Close tour"><sf-icon name="x" /></button>
@@ -411,17 +422,30 @@ const VIEWS: ViewTab[] = [
         animation: sf-spin 0.9s linear infinite;
       }
       @keyframes sf-spin { to { transform: rotate(360deg); } }
-      .inspector-toggle { display: none; }
-      @media (max-width: 1120px) { .inspector-toggle { display: inline-grid; } }
+      .sheet-handle { border: 0; background: none; color: var(--muted); touch-action: none; }
+      .sheet-handle sf-icon { width: 14px; height: 14px; transition: transform 0.2s var(--ease); }
+      .sheet-handle sf-icon.flip { transform: rotate(180deg); }
+      .status-band {
+        display: inline-flex; align-items: center; gap: 5px; background: none; border: 0;
+        color: var(--muted); font-size: inherit; padding: 0; font-variant-numeric: tabular-nums;
+      }
+      .status-band sf-icon { width: 12px; height: 12px; }
+      .status-band:hover { color: var(--ink); }
       @media (max-width: 900px) {
         .brand-text { display: none; }
         .share-btn { padding: 0 9px; }
         .coverage-strip { display: none; }
-        .stage-hud.top { align-items: flex-start; }
+        .stage-hud.top { align-items: center; }
         .tour-backdrop { align-items: flex-end; padding: 12px; }
       }
+      @media (max-width: 860px) {
+        .empty-card { padding: 16px; }
+        .empty-card h2 { font-size: 15px; margin-bottom: 4px; }
+        .empty-card p { display: none; }
+        .empty-icon { width: 40px; height: 40px; margin-bottom: 8px; }
+        .empty-icon sf-icon { width: 20px; height: 20px; }
+      }
       @media (max-width: 700px) {
-        .mode-seg { display: none; }
         .live-hud { display: none; }
       }
     `,
@@ -460,6 +484,7 @@ export class StudioComponent {
   });
 
   readonly floors = computed(() => this.store.project().floors);
+  readonly coveragePct = computed(() => this.store.stats()?.coveragePct ?? 0);
   readonly bandLabel = computed(() => BANDS[this.store.band()].label);
   readonly qualities = computed(() => {
     const stats = this.store.stats();
@@ -572,6 +597,45 @@ export class StudioComponent {
       default:
         break;
     }
+  }
+
+  private sheetDragY: number | null = null;
+  private sheetMoved = false;
+
+  onSheetDown(event: PointerEvent): void {
+    this.sheetDragY = event.clientY;
+    this.sheetMoved = false;
+  }
+
+  onSheetMove(event: PointerEvent): void {
+    if (this.sheetDragY !== null && Math.abs(event.clientY - this.sheetDragY) > 12) this.sheetMoved = true;
+  }
+
+  onSheetUp(event: PointerEvent): void {
+    if (this.sheetDragY === null) return;
+    const dy = event.clientY - this.sheetDragY;
+    this.sheetDragY = null;
+    if (!this.sheetMoved) return;
+    if (dy > 28) this.store.sheetCollapsed.set(true);
+    else if (dy < -28) this.store.sheetCollapsed.set(false);
+  }
+
+  toggleSheet(): void {
+    if (this.sheetMoved) {
+      this.sheetMoved = false;
+      return;
+    }
+    this.store.sheetCollapsed.set(!this.store.sheetCollapsed());
+  }
+
+  togglePanel(): void {
+    this.store.inspectorOpen.set(!this.store.inspectorOpen());
+  }
+
+  cycleBand(): void {
+    const order = this.bandList.map((b) => b.band);
+    const next = order[(order.indexOf(this.store.band()) + 1) % order.length];
+    this.store.setBand(next);
   }
 
   rename(event: Event): void {

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { auditProject, type Project } from '@signalforge/engine';
 import { AlertsService } from '../alerts/alerts.service';
@@ -8,9 +8,9 @@ import { auditsRun } from '../common/metrics';
 @Injectable()
 export class AuditsService {
   constructor(
-    private readonly alerts: AlertsService,
-    private readonly projects: ProjectsService,
-    private readonly config: ConfigService,
+    @Inject(AlertsService) private readonly alerts: AlertsService,
+    @Inject(ProjectsService) private readonly projects: ProjectsService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   run(project: Project, goalPct: number, notify: boolean) {

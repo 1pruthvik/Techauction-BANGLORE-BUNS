@@ -132,6 +132,25 @@ interface StackItem {
     </div>
 
     <div class="card">
+      <div class="card-head"><span class="eyebrow">Studio</span><sf-icon name="settings" /></div>
+      <div class="row between">
+        <span class="small muted">Theme</span>
+        <div class="seg" role="group" aria-label="Theme">
+          <button [class.active]="store.theme() === 'dark'" (click)="store.theme.set('dark')">Dark</button>
+          <button [class.active]="store.theme() === 'light'" (click)="store.theme.set('light')">Light</button>
+        </div>
+      </div>
+      <div class="row between mt-8">
+        <span class="small muted">Guided tour</span>
+        <button class="btn sm" (click)="store.startTour()"><sf-icon name="compass" /> Replay</button>
+      </div>
+      <div class="row between mt-6">
+        <span class="small muted">Keyboard shortcuts</span>
+        <button class="btn sm" (click)="store.helpOpen.set(true)">Open <kbd>?</kbd></button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-head"><span class="eyebrow">Infrastructure</span><sf-icon name="box" /></div>
       <p class="tiny muted">
         Terraform provisions VPC, ECS Fargate, ElastiCache Redis, S3 + CloudFront, ALB, CloudWatch alarms and the

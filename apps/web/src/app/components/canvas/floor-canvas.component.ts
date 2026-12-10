@@ -95,8 +95,16 @@ const MAX_ZOOM = 260;
       .tool-hint .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 10px var(--mint); }
       .tool-hint kbd { margin-left: 2px; }
       @media (max-width: 860px) {
-        .zoom-controls { bottom: auto; top: 96px; right: 8px; }
-        .tool-hint { bottom: 74px; font-size: 10.5px; }
+        .zoom-controls { bottom: 10px; top: auto; right: 8px; }
+        .zoom-controls .icon-btn { width: 34px; height: 34px; }
+        .tool-hint {
+          top: 58px; bottom: auto; left: 50%; transform: translateX(-50%);
+          font-size: 10.5px; max-width: calc(100% - 24px); white-space: normal; text-align: center;
+        }
+      }
+      @media (max-width: 860px) and (max-height: 560px) {
+        .zoom-controls { right: 8px; }
+        .tool-hint { top: 50px; }
       }
     `,
   ],
@@ -116,7 +124,14 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
   private needsFit = true;
   private resizeObserver: ResizeObserver | null = null;
   private pointers = new Map<number, { x: number; y: number }>();
-  private pinchStart: { distance: number; zoom: number; cx: number; cy: number } | null = null;
+  private pinchStart: {
+    distance: number;
+    zoom: number;
+    cx: number;
+    cy: number;
+    focal: Vec2;
+    mid: { x: number; y: number };
+  } | null = null;
 
   private drag:
     | { kind: 'pan'; start: { x: number; y: number }; cx: number; cy: number; moved: boolean }
@@ -872,11 +887,14 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
 
     if (this.pointers.size === 2) {
       const [a, b] = [...this.pointers.values()];
+      const mid = this.toWorld((a.x + b.x) / 2, (a.y + b.y) / 2);
       this.pinchStart = {
         distance: Math.hypot(a.x - b.x, a.y - b.y),
         zoom: this.cam.zoom,
         cx: this.cam.cx,
         cy: this.cam.cy,
+        focal: mid,
+        mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
       };
       return;
     }
@@ -981,6 +999,10 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
       const distance = Math.hypot(a.x - b.x, a.y - b.y);
       const factor = distance / (this.pinchStart.distance || 1);
       this.cam.zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, this.pinchStart.zoom * factor));
+      // Keep the midpoint of the gesture anchored, and let two fingers pan too.
+      const midScreen = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+      this.cam.cx = this.pinchStart.focal.x - (midScreen.x - this.width / 2) / this.cam.zoom;
+      this.cam.cy = this.pinchStart.focal.y - (midScreen.y - this.height / 2) / this.cam.zoom;
       this.scheduleRender();
       return;
     }

@@ -1,4 +1,4 @@
-import { Controller, Get, Header, ServiceUnavailableException } from '@nestjs/common';
+import { Controller, Get, Header, Inject, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { registry, redisUp, storedProjects } from '../common/metrics';
@@ -16,8 +16,8 @@ export class OpsController {
   private readonly bootedAt = Date.now();
 
   constructor(
-    private readonly redis: RedisService,
-    private readonly config: ConfigService,
+    @Inject(RedisService) private readonly redis: RedisService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   @Get('health')

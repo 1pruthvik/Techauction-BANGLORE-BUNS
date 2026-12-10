@@ -99,9 +99,13 @@ interface FloorGroup {
       .scene-loading sf-icon { width: 15px; height: 15px; color: var(--mint); }
       @media (max-width: 860px) {
         .scene-hint { display: none; }
-        .scene-tools { bottom: 12px; right: 8px; left: 8px; justify-content: flex-end; }
-        .scene-tools .hud-cluster { flex: 1; }
+        .scene-tools {
+          bottom: 8px; right: 8px; left: 8px;
+          flex-wrap: wrap; justify-content: flex-end; gap: 4px;
+        }
+        .scene-tools .hud-cluster { flex: 1 1 100%; justify-content: space-between; }
         .scene-tools input[type='range'] { width: 100%; }
+        .scene-tools .icon-btn { width: 34px; height: 34px; background: var(--panel); border-color: var(--line); }
       }
     `,
   ],

@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Inject, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ProjectsService } from './projects.service';
 import { SaveProjectDto } from '../dto';
@@ -6,7 +6,7 @@ import { SaveProjectDto } from '../dto';
 @ApiTags('projects')
 @Controller('projects')
 export class ProjectsController {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(@Inject(ProjectsService) private readonly projects: ProjectsService) {}
 
   @Get()
   @ApiOperation({ summary: 'List saved plans for a workspace' })
@@ -45,7 +45,7 @@ export class ProjectsController {
 @ApiTags('share')
 @Controller('share')
 export class ShareController {
-  constructor(private readonly projects: ProjectsService) {}
+  constructor(@Inject(ProjectsService) private readonly projects: ProjectsService) {}
 
   @Get(':token')
   get(@Param('token') token: string) {

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Inject, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AlertsService } from './alerts.service';
 import { AlertTestDto } from '../dto';
@@ -6,7 +6,7 @@ import { AlertTestDto } from '../dto';
 @ApiTags('alerts')
 @Controller('alerts')
 export class AlertsController {
-  constructor(private readonly alerts: AlertsService) {}
+  constructor(@Inject(AlertsService) private readonly alerts: AlertsService) {}
 
   @Get('config')
   @ApiOperation({ summary: 'Whether a Power Automate webhook is configured' })

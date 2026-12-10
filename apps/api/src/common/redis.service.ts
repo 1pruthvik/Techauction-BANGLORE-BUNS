@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy, OnModuleInit, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -19,7 +19,7 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   private connected = false;
   private lastError: string | null = null;
 
-  constructor(private readonly config: ConfigService) {}
+  constructor(@Inject(ConfigService) private readonly config: ConfigService) {}
 
   async onModuleInit(): Promise<void> {
     const url = this.config.get<string | null>('redisUrl');

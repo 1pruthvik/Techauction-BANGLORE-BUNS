@@ -36,7 +36,7 @@ TTL. With no Redis the API keeps them in memory and reports `redis: "memory"`.
   "project": { /* full plan */ },
   "floorIndex": 0,
   "band": "5",          // "2.4" | "5" | "6"
-  "cell": 0.25          // optional, metres
+  "cellSize": 0.25     // optional, metres
 }
 ```
 
@@ -48,9 +48,7 @@ Response is compact because it can be large:
   "x0": 0, "y0": 0, "cols": 88, "rows": 72, "cell": 0.25,
   "band": "5",
   "best": "<base64 int16, dBm × 10>",
-  "serving": "<base64 uint8, AP index + 1, 0 = none>",
-  "second": "<base64 int16>",
-  "count": "<base64 uint8>",
+  "bestAp": "<base64 int16, index into apIds, -1 = none>",
   "interior": "<base64 uint8, 1 = inside a room>",
   "apIds": ["ap-1", "ap-2"],
   "stats": { "coveragePct": 97.7, "area": 113.4, "byQuality": { "excellent": 41, ... }, "rooms": [...] },
@@ -72,7 +70,7 @@ Cache key: `sha1(project + floor + band + cell)`, TTL from `REDIS_TTL_SECONDS` (
 
 ### `POST /coverage/channels`
 
-Returns a per-AP channel assignment, conflict list and DFS notes for the requested band.
+Returns `{ plans: [{ apId, band, current, suggested, reason, neighbours }], bands, conflictsBefore, conflictsAfter }`.
 
 ### `POST /coverage/calibrate`
 

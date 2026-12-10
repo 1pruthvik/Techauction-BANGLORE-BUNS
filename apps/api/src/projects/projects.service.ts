@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import { RedisService } from '../common/redis.service';
@@ -20,8 +20,8 @@ const ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/;
 @Injectable()
 export class ProjectsService {
   constructor(
-    private readonly redis: RedisService,
-    private readonly config: ConfigService,
+    @Inject(RedisService) private readonly redis: RedisService,
+    @Inject(ConfigService) private readonly config: ConfigService,
   ) {}
 
   private wsKey(workspace: string) {
