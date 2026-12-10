@@ -28,7 +28,7 @@
         <button class="add-spot" [class.active]="addSpotMode" (click)="toggleAddSpot()"><span>＋</span>{{ addSpotMode ? 'Click your 3D home to place it' : 'Add a spot in your home' }}</button>
       </div>
       <div class="sidebar-tip"><span class="tip-icon">✦</span><span><strong>Pro tip</strong> Place spots where buffering hurts most. We’ll optimize for them.</span></div>
-      <div class="sidebar-bottom"><span class="privacy-dot"></span> Just a simulation. No Wi-Fi scanning, no data leaves your home.</div>
+      <div class="sidebar-bottom"><span class="privacy-dot"></span> Planning simulation only · No Wi-Fi scanning · Saved scenarios cache for 24h on API.</div>
     </aside>
 
     <section class="main-panel">
@@ -37,6 +37,8 @@
         <div class="toolbar-controls">
           <div class="segmented" aria-label="Signal frequency"><button *ngFor="let option of ['2.4 GHz','5 GHz','6 GHz']" [class.active]="band===option" (click)="band=option;calculateScores()">{{ option }}</button></div>
           <button class="view-tool" [class.active]="showCoverage" (click)="showCoverage=!showCoverage;updateSignal()"><span class="heat-icon">◉</span> Signal</button>
+          <button class="view-tool" [disabled]="isSaving" (click)="saveAndShareScenario()" title="Save &amp; copy shareable link">{{ isSaving ? 'Saving…' : '↗ Share' }}</button>
+          <button class="view-tool" *ngIf="savedProjectId" (click)="loadProject(savedProjectId)" title="Reload last saved scenario">↻ Reload</button>
         </div>
       </div>
 

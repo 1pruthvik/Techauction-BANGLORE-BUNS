@@ -8,6 +8,7 @@
     "dev:web": "npm --workspace apps/web run start",
     "dev:api": "npm --workspace apps/api run start:dev",
     "build": "npm run build --workspace apps/api && npm run build --workspace apps/web",
+    "lint": "npm run lint --workspace apps/api && npm run lint --workspace apps/web",
     "test": "npm run test --workspace apps/api"
   },
   "devDependencies": { "concurrently": "^9.1.2" }

@@ -15,7 +15,7 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   router = { x: 4.2, z: 3.4, floor: 0 };
   currentFloor = 0; band = '5 GHz'; addSpotMode = false; showCoverage = true; bestResult = false; isFinding = false; toast = '';
   roomScores: { room: Room; dbm: number; label: string; color: string }[] = [];
-  coverage = 0; avgSignal = -58; weakCount = 0; apiState = 'Connecting';
+  coverage = 0; avgSignal = -58; weakCount = 0; apiState = 'Connecting'; savedProjectId = ''; isSaving = false;
   private scene!: THREE.Scene; camera!: THREE.PerspectiveCamera; private renderer!: THREE.WebGLRenderer; controls!: OrbitControls;
   private house = new THREE.Group(); private signalLayer = new THREE.Group(); private markers = new THREE.Group(); private routerObject!: THREE.Group;
   private raycaster = new THREE.Raycaster(); private pointer = new THREE.Vector2(); private floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -23,7 +23,14 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   private simTimer?: ReturnType<typeof setTimeout>; private lastAlertKey = '';
   private api = '/api';
   constructor(private http: HttpClient) {}
-  ngAfterViewInit(): void { this.initScene(); this.buildHouse(); this.calculateScores(); this.checkApi(); }
+  ngAfterViewInit(): void {
+    this.initScene();
+    this.buildHouse();
+    this.calculateScores();
+    this.checkApi();
+    const projectId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('project') : null;
+    if (projectId) this.loadProject(projectId);
+  }
   ngOnDestroy(): void { cancelAnimationFrame(this.animationId); this.resizeObserver?.disconnect(); this.renderer?.dispose(); }
   selectLayout(id: string): void {
     this.layout = this.layouts.find(item => item.id === id) ?? this.layouts[1]; this.currentFloor = 0;
@@ -46,7 +53,75 @@ export class AppComponent implements AfterViewInit, OnDestroy {
   }
   private applyRecommendation(result: any): void {
     const floor = result.floor ?? this.router.floor; this.currentFloor = floor; this.moveRouter(result.x, result.z, floor); if (this.layout.floors > 1) this.setFloor(floor); this.bestResult = true; this.isFinding = false; this.setToast('Best spot found · ' + (result.improvement ?? 'coverage improved'));
-    this.http.post(`${this.api}/projects`, { layoutId: this.layout.id, router: this.router, activities: this.activities, band: this.band, recommendation: result }).subscribe();
+    this.http.post<any>(`${this.api}/projects`, { layoutId: this.layout.id, router: this.router, activities: this.activities, band: this.band, recommendation: result }).subscribe({
+      next: saved => {
+        if (saved?.id) {
+          this.savedProjectId = saved.id;
+          this.updateProjectUrl(saved.id);
+        }
+      },
+    });
+  }
+  saveAndShareScenario(): void {
+    if (this.isSaving) return;
+    this.isSaving = true;
+    this.http.post<any>(`${this.api}/projects`, { layoutId: this.layout.id, router: this.router, activities: this.activities, band: this.band }).subscribe({
+      next: saved => {
+        this.isSaving = false;
+        if (saved?.id) {
+          this.savedProjectId = saved.id;
+          this.updateProjectUrl(saved.id);
+          const shareUrl = window.location.href;
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(shareUrl).then(
+              () => this.setToast('Scenario saved · share link copied'),
+              () => this.setToast('Scenario saved · copy link from address bar'),
+            );
+          } else {
+            this.setToast('Scenario saved · copy link from address bar');
+          }
+        }
+      },
+      error: () => {
+        this.isSaving = false;
+        this.setToast('Could not save scenario while API is offline');
+      },
+    });
+  }
+  loadProject(id: string): void {
+    this.http.get<any>(`${this.api}/projects/${encodeURIComponent(id)}`).subscribe({
+      next: project => {
+        if (!project || !project.layoutId) return;
+        this.layout = this.layouts.find(item => item.id === project.layoutId) ?? this.layout;
+        if (project.band) this.band = project.band;
+        if (project.router && Number.isFinite(project.router.x) && Number.isFinite(project.router.z)) {
+          this.router = { x: project.router.x, z: project.router.z, floor: project.router.floor ?? 0 };
+        }
+        if (Array.isArray(project.activities) && project.activities.length) {
+          this.activities = project.activities.map((spot: any, idx: number) => ({
+            id: spot.id ?? idx + 1,
+            name: spot.name ?? 'Saved spot',
+            icon: spot.icon ?? '◉',
+            x: spot.x,
+            z: spot.z,
+            floor: spot.floor ?? 0,
+          }));
+        }
+        this.currentFloor = this.router.floor ?? 0;
+        this.savedProjectId = project.id ?? id;
+        this.bestResult = Boolean(project.recommendation);
+        this.buildHouse();
+        this.calculateScores();
+        this.setToast('Loaded shared scenario');
+      },
+      error: () => this.setToast('Saved scenario expired or not found'),
+    });
+  }
+  private updateProjectUrl(id: string): void {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('project', id);
+    window.history.replaceState({}, '', url.toString());
   }
   private localRecommendation(): void {
     let best = { ...this.router }, score = -Infinity;
