@@ -2,6 +2,7 @@ export * from './types.js';
 export * from './bands.js';
 export * from './geometry.js';
 export * from './field.js';
+export * from './range.js';
 export * from './optimize.js';
 export * from './channels.js';
 export * from './calibration.js';

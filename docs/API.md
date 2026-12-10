@@ -51,7 +51,7 @@ Response is compact because it can be large:
   "bestAp": "<base64 int16, index into apIds, -1 = none>",
   "interior": "<base64 uint8, 1 = inside a room>",
   "apIds": ["ap-1", "ap-2"],
-  "stats": { "coveragePct": 97.7, "area": 113.4, "byQuality": { "excellent": 41, ... }, "rooms": [...] },
+  "stats": { "coveragePct": 94.5, "area": 113.4, "byQuality": { "excellent": 85.4, "good": 8.7, ... }, "rooms": [...] },
   "cached": false,
   "elapsedMs": 42
 }

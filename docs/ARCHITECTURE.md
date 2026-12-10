@@ -83,3 +83,28 @@ Settings{ targetDbm, internetMbps, dfs, region, calibration, … }
 
 Wall openings are relative positions along `a→b`, so moving a wall carries its doors with it.
 Survey points belong to a floor; calibration is global and per band.
+
+## Range geometry and the furnished scene
+
+The 3D view is not a decorative render of the plan: each layer is generated from the same
+`Field` the API returns.
+
+- **Coverage mesh** — one vertex per raster sample, height normalised from the target band
+  (`target − 30 … target + 16 dBm`), colour from `QUALITY_BANDS`. Vertex sharing between
+  cells keeps it smooth; the current floor doubles as a shadow receiver for walls and
+  furniture.
+- **Iso-lines** — marching squares in `packages/engine/src/range.ts`, cached per `Field`.
+  The line at a threshold is *not* the same thing as the qualifying area: when the strong
+  region touches a wall, the line bounds the weak pockets. Fills therefore use
+  `rangeOutline`/`coverageOutline`, which march a binary qualifying mask instead of the raw
+  raster. This is why the −67 dBm envelope always looks like the room, not like a donut.
+- **Range envelopes** — per-AP qualifying outlines, extruded into a 0.5 m ribbon in the AP
+  colour. Selected APs are emphasised; others stay as a hint.
+- **Furniture** — 22 CC0 glTF models (`apps/web/public/models`, 400 kB total) are normalised
+  to real dimensions on load, cloned per instance, and placed by rule in `core/furnish.ts`
+  (wall backing, door-swing clearance, polygon containment, no overlaps). Decoration only:
+  the RF solve never reads the furniture.
+
+**Why no runtime download of models:** a coverage tool must work offline and behind a
+locked-down proxy. The whole library is vendored, versioned in git, and less than the size
+of a single hero image.

@@ -191,6 +191,11 @@ const VIEWS: ViewTab[] = [
                   <span>·</span>
                   <span>{{ store.stats()?.coveragePct ?? 0 }}% at target</span>
                 </div>
+                <div class="legend-toggles" role="group" aria-label="Map layers">
+                  <button class="chip" [attr.aria-pressed]="store.showRanges()" (click)="store.showRanges.set(!store.showRanges())" title="AP range envelopes at the target signal">Range</button>
+                  <button class="chip" [attr.aria-pressed]="store.showContours()" (click)="store.showContours.set(!store.showContours())" title="Signal iso-contours">Contours</button>
+                  <button class="chip" [attr.aria-pressed]="store.showFurniture()" (click)="store.showFurniture.set(!store.showFurniture())" title="Furniture footprints">Furniture</button>
+                </div>
               </aside>
             } @else {
               <button class="legend-toggle btn" (click)="store.legendOpen.set(true)"><sf-icon name="layers" /> Legend</button>

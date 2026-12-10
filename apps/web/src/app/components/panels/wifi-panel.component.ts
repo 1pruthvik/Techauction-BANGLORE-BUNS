@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { BANDS, channelsFor, needsDfs, type Band, type ChannelWidth } from '../../core/engine';
+import { BANDS, channelsFor, needsDfs, rangeArea, type Band, type ChannelWidth } from '../../core/engine';
 import { ProjectStore, TARGET_CHOICES } from '../../core/project.store';
 import { IconComponent } from '../ui/icon.component';
 
@@ -103,6 +103,18 @@ import { IconComponent } from '../ui/icon.component';
           </div>
         }
         <p class="tiny muted mt-8">An AP on Auto is treated as using a free channel, so the interference view ignores it.</p>
+
+        @if (rangeOf(ap.id); as range) {
+          <div class="range-readout">
+            <div class="row between">
+              <span class="eyebrow">Range at {{ store.project().settings.targetDbm }} dBm</span>
+              <span class="tiny mono" style="color: var(--mint)">{{ range.area }} m²</span>
+            </div>
+            <div class="kv"><span class="k">Equivalent radius</span><span class="v mono">{{ range.radius }} m</span></div>
+            <div class="kv"><span class="k">Share of this floor</span><span class="v mono">{{ range.share }}%</span></div>
+            <p class="tiny muted">Wall-aware envelope, not a circle — it is the same polygon drawn on the plan.</p>
+          </div>
+        }
       </div>
     }
 
@@ -157,6 +169,9 @@ import { IconComponent } from '../ui/icon.component';
       :host { display: flex; flex-direction: column; gap: 12px; }
       .radio-card { border: 1px solid var(--line); border-radius: 10px; padding: 9px; background: var(--panel-2); }
       .radio-card + .radio-card { margin-top: 8px; }
+      .range-readout { margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--line); }
+      .range-readout .kv { padding: 2px 0; }
+      .range-readout .eyebrow { color: var(--mint); }
       .neighbour-form { border-top: 1px solid var(--line); padding-top: 10px; }
       .list-row .sub { display: block; }
     `,
@@ -177,6 +192,21 @@ export class WifiPanelComponent {
   fillPct(): number {
     const v = this.store.project().settings.targetDbm;
     return ((v + 80) / 30) * 100;
+  }
+
+  rangeOf(id: string): { area: string; radius: string; share: string } | null {
+    const field = this.store.field();
+    const floor = this.store.floor();
+    if (!field || !floor?.aps.some((ap) => ap.id === id)) return null;
+    const index = field.apIds.indexOf(id);
+    if (index < 0) return null;
+    const area = rangeArea(field, index, this.store.project().settings.targetDbm);
+    const total = field.stats?.area || 1;
+    return {
+      area: area.toFixed(1),
+      radius: Math.sqrt(area / Math.PI).toFixed(1),
+      share: ((area / total) * 100).toFixed(0),
+    };
   }
 
   powerFill(value: number, band: Band): number {

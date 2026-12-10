@@ -22,5 +22,13 @@ No source code from either project is included in this repository. The propagati
 the Angular/Three.js studio, the NestJS API and the Terraform infrastructure were written
 for this project.
 
+Bundled assets:
+
+  3D furniture — Kenney Furniture Kit (CC0 1.0, Kenney Vleugels), mirrored as glTF by
+  Touhid-HZ/shooter-asset-library. See apps/web/public/models/ATTRIBUTION.md.
+
+  Typefaces — Inter (SIL Open Font License 1.1, Rasmus Andersson) and JetBrains Mono
+  (SIL Open Font License 1.1, JetBrains). Licence texts ship in apps/web/public/fonts/.
+
 Third-party runtime dependencies retain their own licenses; see 3rdpartylicenses.txt in the
 web build output for the full list.

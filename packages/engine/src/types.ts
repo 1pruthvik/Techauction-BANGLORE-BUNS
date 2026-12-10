@@ -257,7 +257,7 @@ export const DEFAULT_SETTINGS: ModelSettings = {
   noiseFigure: 10,
   calibration: {
     wallFactor: 1,
-    pathLossExponent: 2,
+    pathLossExponent: 2.7,
     offsets: { '2.4': 0, '5': 0, '6': 0 },
   },
   steering: { six: -70, five: -72 },

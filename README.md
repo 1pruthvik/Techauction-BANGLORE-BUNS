@@ -11,7 +11,7 @@ Built with **Angular 20 · Three.js · NestJS 11 · Redis · AWS · Terraform ·
 ┌──────────────────────────── browser ────────────────────────────┐
 │  Angular 20 SPA (standalone components + signals)               │
 │  ├─ 2D canvas: walls, openings, heat raster, survey pins        │
-│  ├─ Three.js: floors, slabs, walls, AP beams, heat textures     │
+│  ├─ Three.js: floors, glTF furniture, AP devices, coverage mesh │
 │  └─ Web Worker: the exact same propagation engine as the API    │
 └───────────────┬─────────────────────────────────────────────────┘
                 │  /api  (proxied by nginx / CloudFront)
@@ -44,11 +44,27 @@ calibration pass that can bend fade rate and wall loss — but never beyond publ
 | --- | --- |
 | **Draw** | Rectangles, polygon rooms, wall runs, doors, windows and open arches. Seven wall materials, three slab types, storey height, floor duplication. |
 | **Place** | APs with mount height, per-radio band, channel, width, EIRP and lock to protect confirmed installs. |
-| **See** | Signal, auto band steering, speed, roaming, overlap, SINR interference and change-versus-baseline views. 2D plan and 3D cutaway share the same numbers. |
+| **See** | Signal, auto band steering, speed, roaming, overlap, SINR interference and change-versus-baseline views. The −67 dBm edge, every quality contour and each AP's real range envelope are drawn through the solver raster — they bend around walls instead of pretending radio travels in circles. A furnished 3D cutaway extrudes the same field into a signal terrain. |
 | **Fix** | Best spot · move all · add one · how many. Candidate scoring on a coarse grid, then a fine refinement around the winner. |
 | **Verify** | Survey pins with measured dBm, predicted-versus-measured error, CSV/JSON import, least-squares calibration per band. |
 | **Ship** | Channel planner with DFS awareness, audits per floor, share links, PNG/JSON export, autosave, undo/redo, keyboard-first UI, guided tour. |
 | **Operate** | `/api/metrics`, Grafana dashboard, eight alert rules, Terraform for VPC/ECS/Redis/S3/CloudFront, Power Automate delivery to Teams. |
+
+## Reading the coverage
+
+The plan is a measurement, not a poster:
+
+- **Range envelopes** — for every AP, the exact set of cells that clear the target, outlined at
+  its cell boundary. Doorways leak, brick blocks, and the shape is never a circle.
+- **Quality contours** — iso-lines at every legend threshold, traced with marching squares over
+  the same raster the API returns.
+- **Coverage surface** — in 3D the field is extruded to a low terrain, coloured by quality, with the
+  target edge drawn on top. Real shadows from walls and furniture land on the plan beneath it.
+- **Furnished floors** — 22 CC0 glTF models are normalised to real dimensions and placed by rule
+  (backs to walls, door swings kept clear, nothing overlapping). Decoration only: furniture never
+  changes the radio solve.
+
+Toggle `Range`, `Contours` and `Furniture` in the legend, or the same layers in the 3D toolbar.
 
 ## The interface
 
@@ -194,7 +210,7 @@ the API. Three retries with backoff, an 8 s timeout, and counters that Prometheu
 
 ```bash
 npm run build -w @signalforge/engine   # engine
-npm test  -w @signalforge/engine       # 13 physics/model tests
+npm test  -w @signalforge/engine       # 16 physics/model/range tests
 npm run build -w @signalforge/api
 npm test  -w @signalforge/api          # 12 API integration tests
 npm run build -w @signalforge/web

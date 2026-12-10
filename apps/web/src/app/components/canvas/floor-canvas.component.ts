@@ -28,6 +28,8 @@ import {
 } from '../../core/engine';
 import { ProjectStore, type Selection } from '../../core/project.store';
 import { AP_PALETTE, legendFor, paintField, type PaintedField } from '../../core/paint';
+import { coverageOutline, isoSegments, loopsPath, rangeArea, rangeOutline } from '../../core/engine';
+import { furnishFloor, type FurniturePiece } from '../../core/furnish';
 import { IconComponent } from '../ui/icon.component';
 
 interface Camera {
@@ -160,6 +162,9 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
       this.store.showLabels();
       this.store.showGrid();
       this.store.showSurvey();
+      this.store.showRanges();
+      this.store.showContours();
+      this.store.showFurniture();
       this.store.tool();
       this.store.theme();
       this.store.legendOpen();
@@ -332,6 +337,9 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
     if (this.store.showGrid()) this.drawGrid();
     this.drawRooms(floor);
     if (field) this.drawHeatmap(field, view);
+    if (this.store.showRanges() && field) this.drawRanges(floor, field);
+    if (this.store.showContours() && field) this.drawContours(field);
+    if (this.store.showFurniture()) this.drawFurniture(floor);
     this.drawStairwells(floor);
     this.drawWalls(floor);
     if (this.store.showLabels()) this.drawRoomLabels(floor, field);
@@ -451,6 +459,165 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
     ctx.imageSmoothingQuality = 'high';
     ctx.globalAlpha = 0.96;
     ctx.drawImage(p.canvas, tl.x, tl.y, w, h);
+    ctx.restore();
+  }
+
+  /**
+   * Quality iso-contours. These are the same thresholds as the legend, traced
+   * through the solver raster, so the lines bend around walls exactly where
+   * the prediction does.
+   */
+  private drawContours(field: Field): void {
+    const ctx = this.ctx;
+    const project = this.store.project();
+    const target = project.settings.targetDbm;
+    const dark = this.store.theme() === 'dark';
+    const levels = QUALITY_BANDS.map((band) => band.min)
+      .filter((level) => level < target && level > -90)
+      .sort((a, b) => a - b);
+
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const level of levels) {
+      const segments = isoSegments(field, level);
+      if (!segments.length) continue;
+      const quality = QUALITY_BANDS.find((band) => band.min === level);
+      ctx.beginPath();
+      for (const segment of segments) {
+        const a = this.toScreen(segment.a);
+        const b = this.toScreen(segment.b);
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+      }
+      ctx.strokeStyle = hexAlpha(quality?.color ?? '#8497a9', dark ? 0.34 : 0.42);
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      ctx.stroke();
+    }
+
+    const edge = coverageOutline(field, target);
+    if (edge.length) {
+      const path = loopsPath(edge, (p) => this.toScreen(p));
+      ctx.setLineDash([]);
+      ctx.strokeStyle = dark ? 'rgba(3, 9, 13, 0.55)' : 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 3.4;
+      ctx.stroke(path);
+      ctx.strokeStyle = dark ? 'rgba(47, 240, 168, 0.82)' : 'rgba(10, 160, 109, 0.85)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke(path);
+
+      if (this.store.showLabels() && this.cam.zoom > 34) {
+        const loop = edge[0];
+        let top = loop.points[0];
+        for (const p of loop.points) if (p.y < top.y) top = p;
+        const s = this.toScreen(top);
+        if (s.x > 10 && s.x < this.width - 10 && s.y > 24 && s.y < this.height - 10) {
+          const label = `usable edge · ${target} dBm`;
+          ctx.font = `600 9px ${getComputedStyle(document.body).fontFamily}`;
+          const w = ctx.measureText(label).width + 14;
+          roundRect(ctx, s.x - w / 2, s.y - 20, w, 16, 8);
+          ctx.fillStyle = dark ? 'rgba(5, 12, 17, 0.88)' : 'rgba(255, 255, 255, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = dark ? 'rgba(47, 240, 168, 0.4)' : 'rgba(10, 160, 109, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+          ctx.fillStyle = dark ? 'rgba(47, 240, 168, 0.95)' : 'rgba(10, 160, 109, 0.95)';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, s.x, s.y - 12);
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Per-AP usable range at the target, drawn as the real wall-aware envelope. */
+  private drawRanges(floor: Floor, field: Field): void {
+    const ctx = this.ctx;
+    const target = this.store.project().settings.targetDbm;
+    const selectedId = this.store.selection()?.kind === 'ap' ? this.store.selection()?.id : null;
+    const dark = this.store.theme() === 'dark';
+
+    floor.aps.forEach((ap, index) => {
+      const loops = rangeOutline(field, index, target);
+      if (!loops.length) return;
+      const color = AP_PALETTE[index % AP_PALETTE.length];
+      const selected = ap.id === selectedId;
+      const path = loopsPath(loops, (p) => this.toScreen(p));
+
+      ctx.save();
+      ctx.fillStyle = hexAlpha(color, selected ? 0.13 : 0.065);
+      ctx.fill(path, 'evenodd');
+      ctx.strokeStyle = hexAlpha(color, selected ? 0.9 : 0.42);
+      ctx.lineWidth = selected ? 1.7 : 1.1;
+      ctx.setLineDash(selected ? [] : [6, 5]);
+      ctx.stroke(path);
+      ctx.restore();
+
+      if (!this.store.showLabels() || this.cam.zoom < 30) return;
+      const loop = loops[0];
+      const radius = Math.sqrt(rangeArea(field, index, target) / Math.PI);
+      if (!(radius > 0.4)) return;
+      let top = loop.points[0];
+      for (const p of loop.points) if (p.y < top.y) top = p;
+      const s = this.toScreen(top);
+      if (s.x < 20 || s.x > this.width - 20 || s.y < 30 || s.y > this.height - 20) return;
+      const label = `${ap.name.split(' ')[0]} · ${radius.toFixed(1)} m`;
+      ctx.save();
+      ctx.font = `600 9px ${getComputedStyle(document.body).fontFamily}`;
+      const w = ctx.measureText(label).width + 12;
+      roundRect(ctx, s.x - w / 2, s.y - 17, w, 15, 7.5);
+      ctx.fillStyle = dark ? 'rgba(5, 12, 17, 0.85)' : 'rgba(255, 255, 255, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha(color, 0.45);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = hexAlpha(color, 0.98);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, s.x, s.y - 9.5);
+      ctx.restore();
+    });
+  }
+
+  /** Furniture footprints: enough to read the room, never enough to hide signal. */
+  private drawFurniture(floor: Floor): void {
+    if (this.cam.zoom < 15) return;
+    const ctx = this.ctx;
+    const zoom = this.cam.zoom;
+    const dark = this.store.theme() === 'dark';
+    const pieces = furnitureFor(floor);
+    ctx.save();
+    for (const piece of pieces) {
+      const s = this.toScreen(piece);
+      if (s.x < -60 || s.x > this.width + 60 || s.y < -60 || s.y > this.height + 60) continue;
+      const w = piece.w * zoom;
+      const d = piece.d * zoom;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(piece.rot);
+      if (piece.kind === 'rug') {
+        roundRect(ctx, -w / 2, -d / 2, w, d, 2);
+        ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(12, 23, 33, 0.045)';
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
+      roundRect(ctx, -w / 2, -d / 2, w, d, Math.min(4, Math.min(w, d) * 0.24));
+      ctx.fillStyle = dark ? 'rgba(214, 232, 248, 0.06)' : 'rgba(22, 42, 62, 0.06)';
+      ctx.fill();
+      ctx.strokeStyle = dark ? 'rgba(214, 232, 248, 0.18)' : 'rgba(22, 42, 62, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      if (Math.min(w, d) > 9) {
+        ctx.beginPath();
+        ctx.moveTo(-w / 2 + 3, d / 2 - 3.5);
+        ctx.lineTo(w / 2 - 3, d / 2 - 3.5);
+        ctx.strokeStyle = dark ? 'rgba(214, 232, 248, 0.1)' : 'rgba(22, 42, 62, 0.12)';
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     ctx.restore();
   }
 
@@ -604,7 +771,7 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
       const dark = this.store.theme() === 'dark';
 
       if (rings) {
-        const reach = field ? reachRadius(field, ap, target) : null;
+        const reach = field && !this.store.showRanges() ? reachRadius(field, ap, target) : null;
         if (reach && reach > 0.6) {
           ctx.save();
           ctx.strokeStyle = color;
@@ -1148,6 +1315,66 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
       ctx.globalAlpha = 1;
     }
 
+    const target = project.settings.targetDbm;
+
+    // Per-AP usable range + quality contours, so an exported plan carries the
+    // same story as the live canvas.
+    if (field && this.store.showRanges()) {
+      floor.aps.forEach((ap, index) => {
+        const loops = rangeOutline(field, index, target);
+        if (!loops.length) return;
+        const color = AP_PALETTE[index % AP_PALETTE.length];
+        const path = loopsPath(loops, worldTo);
+        ctx.fillStyle = hexAlpha(color, 0.07);
+        ctx.fill(path, 'evenodd');
+        ctx.strokeStyle = hexAlpha(color, 0.45);
+        ctx.lineWidth = 1.1;
+        ctx.setLineDash([6, 5]);
+        ctx.stroke(path);
+        ctx.setLineDash([]);
+      });
+    }
+    if (field && this.store.showContours()) {
+      for (const level of QUALITY_BANDS.map((b) => b.min).filter((v) => v < target && v > -90)) {
+        const segments = isoSegments(field, level);
+        if (!segments.length) continue;
+        const q = QUALITY_BANDS.find((b) => b.min === level);
+        ctx.strokeStyle = hexAlpha(q?.color ?? '#8497a9', 0.32);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (const segment of segments) {
+          const a = worldTo(segment.a);
+          const b = worldTo(segment.b);
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+        }
+        ctx.stroke();
+      }
+      const edge = coverageOutline(field, target);
+      if (edge.length) {
+        ctx.strokeStyle = 'rgba(47, 240, 168, 0.8)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke(loopsPath(edge, worldTo));
+      }
+    }
+    if (this.store.showFurniture()) {
+      for (const piece of furnitureFor(floor)) {
+        const s = worldTo(piece);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(piece.rot);
+        roundRect(ctx, (-piece.w * pxPerM) / 2, (-piece.d * pxPerM) / 2, piece.w * pxPerM, piece.d * pxPerM, 2.5);
+        ctx.fillStyle = piece.kind === 'rug' ? 'rgba(255,255,255,0.035)' : 'rgba(214,232,248,0.07)';
+        ctx.fill();
+        if (piece.kind !== 'rug') {
+          ctx.strokeStyle = 'rgba(214,232,248,0.2)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
     // Rooms + walls
     floor.rooms.forEach((room) => {
       ctx.beginPath();
@@ -1163,7 +1390,7 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
       const c = centroid(room.points);
       const s = worldTo(c);
       ctx.fillStyle = 'rgba(233,242,250,0.8)';
-      ctx.font = '600 13px ui-sans-serif, system-ui, sans-serif';
+      ctx.font = '600 13px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(room.name, s.x, s.y);
     });
@@ -1189,17 +1416,17 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
       ctx.fill();
       ctx.restore();
       ctx.fillStyle = 'rgba(233,242,250,0.9)';
-      ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif';
+      ctx.font = '600 11px Inter, ui-sans-serif, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(ap.name, s.x, s.y - 12);
     });
 
     // Header + legend
     ctx.fillStyle = 'rgba(233,242,250,0.95)';
-    ctx.font = '700 22px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = '700 22px Inter, ui-sans-serif, system-ui, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(project.name, 26, 38);
-    ctx.font = '500 12px ui-sans-serif, system-ui, sans-serif';
+    ctx.font = '500 12px Inter, ui-sans-serif, system-ui, sans-serif';
     ctx.fillStyle = 'rgba(132,151,169,1)';
     const stats = field?.stats;
     ctx.fillText(
@@ -1309,6 +1536,17 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
  * 80th-percentile distance of the cells that still reach the target from this AP.
  * It is a measured reach on this plan (walls included), not a free-space guess.
  */
+const furnitureCache = new WeakMap<Floor, FurniturePiece[]>();
+
+function furnitureFor(floor: Floor): FurniturePiece[] {
+  let pieces = furnitureCache.get(floor);
+  if (!pieces) {
+    pieces = furnishFloor(floor);
+    furnitureCache.set(floor, pieces);
+  }
+  return pieces;
+}
+
 function reachRadius(field: Field, ap: AccessPoint, target: number): number | null {
   const index = field.apIds.indexOf(ap.id);
   if (index < 0 || !field.perAp[index]) return null;

@@ -132,6 +132,14 @@ export class ProjectStore {
   readonly showGrid = signal(true);
   readonly showSurvey = signal(true);
   readonly legendOpen = signal(true);
+  /** AP range lobes: the real −67 dBm boundary, wall shadows included. */
+  readonly showRanges = signal(true);
+  /** Quality iso-contours on the plan and the 3D coverage surface. */
+  readonly showContours = signal(true);
+  /** Furnished 3D model + footprint hints on the plan. */
+  readonly showFurniture = signal(true);
+  /** Extruded coverage terrain in the 3D view. */
+  readonly showSurface = signal(true);
   readonly explode = signal(0.25);
   readonly autoRotate = signal(false);
 

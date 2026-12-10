@@ -16,6 +16,10 @@ import {
   estimateThroughput,
   channelsFor,
   channelsOverlap,
+  coverageOutline,
+  isoLoops,
+  rangeArea,
+  rangeOutline,
 } from '../src/index';
 import type { Band, Project, Room } from '../src/index';
 
@@ -62,6 +66,8 @@ describe('material tables', () => {
   it('matches the free-space reference at 1 m and 10 m', () => {
     expect(BANDS['5'].pl1m).toBeCloseTo(47.3, 1);
     const p = simpleProject('5');
+    // The reference formula is the free-space case; the shipped default is 2.7.
+    p.settings.calibration.pathLossExponent = 2;
     const prepared = prepare(p);
     const at1 = sampleAt(prepared, 0, 11, 10, '5').dbm;
     const at10 = sampleAt(prepared, 0, 10, 20, '5').dbm;
@@ -221,5 +227,67 @@ describe('speed model', () => {
     expect(estimateThroughput(-40, 160)).toBeGreaterThan(estimateThroughput(-70, 160));
     expect(estimateThroughput(-35, 160)).toBeGreaterThan(estimateThroughput(-35, 20));
     expect(estimateThroughput(-100, 80)).toBe(0);
+  });
+});
+
+describe('range geometry', () => {
+  it('traces a known iso-line radius within a cell', () => {
+    const cols = 40;
+    const rows = 40;
+    const cell = 0.5;
+    const best = new Float32Array(cols * rows);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = (c + 0.5) * cell;
+        const y = (r + 0.5) * cell;
+        // -30 dBm at 1 m, 20 dB/decade: -46 dBm lands on a 6.31 m radius.
+        best[r * cols + c] = -30 - 20 * Math.log10(Math.max(1, Math.hypot(x - 7, y - 7)));
+      }
+    }
+    const field = {
+      floorId: 'f',
+      band: '5',
+      cell,
+      x0: 0,
+      y0: 0,
+      cols,
+      rows,
+      best,
+      bestAp: new Int32Array(cols * rows),
+      interior: new Uint8Array(cols * rows).fill(1),
+      apIds: ['ap'],
+      perAp: [best],
+      stats: {} as never,
+    };
+    const loops = isoLoops(field as never, -46);
+    expect(loops).toHaveLength(1);
+    const radius = Math.sqrt(loops[0].area / Math.PI);
+    expect(Math.abs(radius - 6.31)).toBeLessThan(0.25);
+  });
+
+  it('matches the raster area it was derived from', () => {
+    const project = sampleProject('outline-test');
+    const field = computeField(project, 0, '5', { cellSize: 0.2 });
+    const target = project.settings.targetDbm;
+    let cells = 0;
+    for (let i = 0; i < field.best.length; i++) {
+      if (field.interior[i] === 1 && field.best[i] >= target) cells++;
+    }
+    const raster = cells * field.cell * field.cell;
+    const outline = coverageOutline(field, target).reduce((sum, loop) => sum + loop.area, 0);
+    expect(Math.abs(outline - raster) / raster).toBeLessThan(0.05);
+  });
+
+  it('draws one wall-aware envelope per access point', () => {
+    const project = sampleProject('range-test');
+    const field = computeField(project, 0, '5', { cellSize: 0.2 });
+    const target = project.settings.targetDbm;
+    field.apIds.forEach((_, index) => {
+      const loops = rangeOutline(field, index, target);
+      const area = loops.reduce((sum, loop) => sum + loop.area, 0);
+      expect(Math.abs(area - rangeArea(field, index, target)) / Math.max(1, area)).toBeLessThan(0.05);
+      expect(loops.length).toBeGreaterThan(0);
+      expect(loops[0].points.length).toBeGreaterThan(8);
+    });
   });
 });
