@@ -538,7 +538,9 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
     const selectedId = this.store.selection()?.kind === 'ap' ? this.store.selection()?.id : null;
     const dark = this.store.theme() === 'dark';
 
-    floor.aps.forEach((ap, index) => {
+    floor.aps.forEach((ap) => {
+      const index = field.apIds.indexOf(ap.id);
+      if (index < 0) return;
       const loops = rangeOutline(field, index, target);
       if (!loops.length) return;
       const color = AP_PALETTE[index % AP_PALETTE.length];
@@ -1320,7 +1322,9 @@ export class FloorCanvasComponent implements AfterViewInit, OnDestroy {
     // Per-AP usable range + quality contours, so an exported plan carries the
     // same story as the live canvas.
     if (field && this.store.showRanges()) {
-      floor.aps.forEach((ap, index) => {
+      floor.aps.forEach((ap) => {
+        const index = field.apIds.indexOf(ap.id);
+        if (index < 0) return;
         const loops = rangeOutline(field, index, target);
         if (!loops.length) return;
         const color = AP_PALETTE[index % AP_PALETTE.length];

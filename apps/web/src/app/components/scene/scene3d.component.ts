@@ -904,7 +904,9 @@ export class Scene3dComponent implements AfterViewInit, OnDestroy {
   /** The real range envelope of every AP, drawn as a translucent RF bubble. */
   private addRangeMembranes(group: THREE.Group, field: Field, floor: Floor, isCurrent: boolean): void {
     const target = this.store.project().settings.targetDbm;
-    floor.aps.forEach((ap, index) => {
+    floor.aps.forEach((ap) => {
+      const index = field.apIds.indexOf(ap.id);
+      if (index < 0) return;
       const loops = rangeOutline(field, index, target);
       if (!loops.length) return;
       const color = new THREE.Color(AP_PALETTE[index % AP_PALETTE.length]);
