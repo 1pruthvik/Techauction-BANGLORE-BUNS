@@ -1,0 +1,5 @@
+aws_region = "ap-south-1"
+project_name = "ghar-net"
+api_image = "000000000000.dkr.ecr.ap-south-1.amazonaws.com/ghar-net-api:latest"
+# Set this after configuring the Power Automate HTTP trigger; keep secrets out of source control.
+power_automate_webhook_url = ""
